@@ -1,4 +1,4 @@
-import crypto from "node:crypto";
+﻿import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -85,7 +85,7 @@ function createTestEnvironment(root, token, appUrl) {
     throw new Error("New disposable SQLite database path unexpectedly already exists.");
   }
 
-  const databaseUrl = `file:${databasePath}`;
+  const databaseUrl = `file:${databasePath.replace(/\\/g, "/")}`;
   if (appUrl?.startsWith("file:")) {
     const appPath = canonicalPath(sqlitePathFromUrl(appUrl));
     if (canonicalPath(databasePath) === appPath) {
@@ -99,6 +99,7 @@ function createTestEnvironment(root, token, appUrl) {
     env: {
       ...process.env,
       DATABASE_URL: databaseUrl,
+      SUPABASE_POSTGRES_URL: "",
       KHAREEDO_APPLICATION_DATABASE_URL: appUrl || "",
       KHAREEDO_DISPOSABLE_SQLITE_TEST: "1",
       KHAREEDO_DISPOSABLE_SQLITE_ROOT: root,
@@ -249,7 +250,7 @@ function safetyCheck() {
     const candidateToken = crypto.randomUUID();
     fs.writeFileSync(path.join(candidateRoot, MARKER_NAME), candidateToken, { flag: "wx" });
     const candidateDatabase = path.join(candidateRoot, "khareedo-test.sqlite");
-    const candidateUrl = `file:${candidateDatabase}`;
+    const candidateUrl = `file:${candidateDatabase.replace(/\\/g, "/")}`;
     const candidateEnv = {
       ...safe.env,
       DATABASE_URL: candidateUrl,
@@ -269,7 +270,7 @@ function safetyCheck() {
 }
 
 // Test files that must run against their own genuinely isolated disposable
-// SQLite database — one fresh database per file, never shared with any other
+// SQLite database â€” one fresh database per file, never shared with any other
 // file. Vitest does not run test files in the order they are passed on the
 // command line (locally integration.seed.test.ts happened to run first and
 // passed; in CI it ran after the other suites and failed), and the shared
@@ -281,6 +282,8 @@ function safetyCheck() {
 const ISOLATED_TEST_FILES = new Set([
   "tests/unit/integration.seed.test.ts",
   "tests/unit/integration.reports.test.ts",
+  "tests/unit/integration.password-reset.test.ts",
+  "tests/unit/integration.order-emails.test.ts",
 ]);
 
 function runTestFilesAgainstFreshDatabase(testFiles, appUrl) {

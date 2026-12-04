@@ -32,6 +32,13 @@ vi.mock("@/services/email.service", () => ({
   sendPasswordResetEmail: vi.fn(async ({ token }: { token: string }) => {
     sentTokens.push(token);
   }),
+  sendVerificationEmail: vi.fn(async () => {}),
+sendOrderConfirmedEmail: vi.fn(async () => {}),
+sendOrderStatusEmail: vi.fn(async () => {}),
+sendOrderCancelledEmail: vi.fn(async () => {}),
+sendOrderPaymentSucceededEmail: vi.fn(async () => {}),
+sendOrderPaymentFailedEmail: vi.fn(async () => {}),
+sendOrderRefundSucceededEmail: vi.fn(async () => {}),
 }));
 
 import { db } from "@/lib/db";
