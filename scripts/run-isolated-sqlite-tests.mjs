@@ -284,6 +284,7 @@ const ISOLATED_TEST_FILES = new Set([
   "tests/unit/integration.reports.test.ts",
   "tests/unit/integration.password-reset.test.ts",
   "tests/unit/integration.order-emails.test.ts",
+  "tests/unit/integration.email-outbox.test.ts",
 ]);
 
 function runTestFilesAgainstFreshDatabase(testFiles, appUrl) {

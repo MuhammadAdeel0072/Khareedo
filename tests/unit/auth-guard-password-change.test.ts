@@ -3,7 +3,10 @@
 // NextAuth v4 JWTs are not revocable, so a password reset records
 // passwordChangedAt and the guard rejects any session issued at or before
 // that moment. This tests the pure comparison helper directly.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/db", () => ({ db: {} }));
+
 import { isSessionInvalidatedByPasswordChange } from "@/lib/auth-guard";
 
 describe("isSessionInvalidatedByPasswordChange", () => {

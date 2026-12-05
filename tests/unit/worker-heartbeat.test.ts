@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/db", () => ({ db: {} }));
 import {
   WORKER_HEARTBEAT_STALE_AFTER_MS,
   getWorkerHeartbeat,
