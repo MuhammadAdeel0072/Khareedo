@@ -1,14 +1,23 @@
 import { createHash, randomUUID } from "node:crypto";
-import { afterAll, describe, expect, it } from "vitest";
-import { PrismaClient } from "../../generated/sqlite-client";
+import { afterAll, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/db", async () => {
+  const { PrismaClient } = await import("../../generated/sqlite-client");
+  return {
+    db: new PrismaClient({
+      datasources: { db: { url: process.env.DATABASE_URL } },
+      log: ["error"],
+    }),
+  };
+});
+
+import { db } from "@/lib/db";
 import { assertDisposableTestDatabase } from "../helpers/disposable-sqlite.mjs";
 import { loadSafepayConfig } from "@/lib/safepay/config";
 import { signReturnState } from "@/lib/safepay/redirect";
 import { bindCheckoutOwner, type TrustedCheckoutOwner } from "@/services/safepay-attempt.store";
 import { resolveSafepayCancel } from "@/services/safepay-cancel.service";
-
 assertDisposableTestDatabase();
-const db = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL } } });
 const config = loadSafepayConfig({
   SAFEPAY_ENVIRONMENT: "sandbox", SAFEPAY_ENTRY_MODE: "flex",
   SAFEPAY_MERCHANT_API_KEY: "synthetic-public", SAFEPAY_SECRET_KEY: "synthetic-secret",

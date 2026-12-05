@@ -9,6 +9,8 @@
 // or user id and the tests run in one file, in order.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/db", () => ({ db: {} }));
+
 const { mockRequireAdmin, mockRequireUser, mockAdminUpdateInventory, mockAdminUpdateOrderStatus, mockUpdateProfile } =
   vi.hoisted(() => ({
     mockRequireAdmin: vi.fn(),

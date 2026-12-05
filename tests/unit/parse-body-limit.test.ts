@@ -5,7 +5,9 @@
 // size up front (Content-Length) and when it does not (chunked/streamed
 // body, enforced on the bytes actually received). Legitimate bodies are
 // far below the bound (longest schema field: 5,000-char description).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/db", () => ({ db: {} }));
 import { z } from "zod";
 import { MAX_JSON_BODY_BYTES, parseBody } from "@/lib/api";
 

@@ -5,6 +5,17 @@ const mocks = vi.hoisted(() => ({
   rateLimit: vi.fn(),
   runnerRun: vi.fn(),
   runnerFactory: vi.fn(),
+  auditCreate: vi.fn().mockResolvedValue({ id: "audit-test" }),
+}));
+
+vi.mock("@/lib/db", () => ({
+  db: {
+    adminAuditLog: {
+      create: mocks.auditCreate,
+      findMany: vi.fn(),
+      count: vi.fn(),
+    },
+  },
 }));
 
 vi.mock("@/lib/auth-guard", () => ({

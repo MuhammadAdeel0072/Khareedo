@@ -18,6 +18,8 @@
 // answers with error=CredentialsSignin; a rate-limited attempt answers
 // with error=TooManyLoginAttempts — even with the right password.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/db", () => ({ db: {} }));
 import bcrypt from "bcryptjs";
 import { LOGIN_EMAIL_LIMIT } from "@/lib/login-rate-limit";
 

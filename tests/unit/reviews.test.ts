@@ -2,7 +2,8 @@
 // Display-name formatting and the Zod schemas live here; the service
 // invariants and HTTP mapping live in integration.reviews.test.ts and
 // integration.review-routes.test.ts.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/db", () => ({ db: {} }));
 import { formatReviewerName } from "@/services/reviews.service";
 import { reviewSchema, reviewModerationSchema } from "@/lib/validation";
 
