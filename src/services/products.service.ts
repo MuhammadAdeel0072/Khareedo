@@ -8,6 +8,7 @@ import { cleanupOrphanedMediaImage } from "@/services/media-cleanup.service";
 import { getCategorySubtreeSlugs } from "@/services/categories.service";
 import { totalProductStock, inventoryForVariant, assertVariantSkuFree, VariantSkuConflictError, type VariantDetail } from "@/services/variants.service";
 import { type ProductSort } from "@/lib/constants";
+import { clampPage } from "@/lib/api";
 import { slugify } from "@/lib/utils";
 import { withPerformanceTiming } from "@/lib/performance-timing";
 
@@ -143,7 +144,7 @@ function containsQuery(value: string): Prisma.StringFilter {
 }
 
 export async function listProducts(filters: ProductFilters) {
-  const page = Math.max(1, filters.page ?? 1);
+  const page = clampPage(filters.page ?? 1);
   const perPage = Math.min(48, Math.max(1, filters.perPage ?? 12));
 
   const where: Prisma.ProductWhereInput = {
@@ -171,10 +172,15 @@ export async function listProducts(filters: ProductFilters) {
     };
   }
   if (filters.brand) where.brand = filters.brand;
-  if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
+  // AI-01: drop non-finite price bounds (e.g. ?min=abc → NaN) instead of
+  // handing them to Prisma, which throws on NaN and 500s the listing.
+  // The page already coerces them, but the service must never trust that.
+  const minPrice = Number.isFinite(filters.minPrice) ? filters.minPrice : undefined;
+  const maxPrice = Number.isFinite(filters.maxPrice) ? filters.maxPrice : undefined;
+  if (minPrice !== undefined || maxPrice !== undefined) {
     where.price = {};
-    if (filters.minPrice !== undefined) where.price.gte = filters.minPrice;
-    if (filters.maxPrice !== undefined) where.price.lte = filters.maxPrice;
+    if (minPrice !== undefined) where.price.gte = minPrice;
+    if (maxPrice !== undefined) where.price.lte = maxPrice;
   }
   if (filters.featured) where.isFeatured = true;
   if (filters.inStockOnly) where.inventory = { some: { quantity: { gt: 0 } } };
@@ -498,7 +504,7 @@ export interface AdminProductFilters {
 }
 
 export async function adminListProducts(filters: AdminProductFilters) {
-  const page = Math.max(1, filters.page ?? 1);
+  const page = clampPage(filters.page ?? 1);
   const perPage = 15;
   // Archived products live in the deletedAt column (soft-delete); the
   // ARCHIVED status filter must query them, every other filter hides them.

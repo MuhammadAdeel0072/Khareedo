@@ -28,7 +28,8 @@ function blocked(code: string, status = 422, headers?: Record<string, string>) {
 
 export async function POST(request: Request) {
   // Stage 3 audit, M-7: wrapped in handleRoute so an unexpected throw
-  // (DB down in resolveCart/pendingOrder/checkout) becomes a JSON 500
+  // (DB down in resolveCart/pendingOrder/checkout) becomes a JSON error
+  // (B9: JSON 503 for transient DB failures, JSON 500 otherwise)
   // instead of Next.js's default HTML 500 page, which the checkout form
   // misreported as a network problem. Auth/rate-limit/validation
   // responses are unchanged; only the uncaught-throw path changes.

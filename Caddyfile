@@ -1,17 +1,11 @@
+# Khareedo preview proxy (sandbox only — NOT the production proxy).
+#
+# V-01: the XTransformPort query handler that used to live here proxied
+# any request to an arbitrary localhost port, unauthenticated — an SSRF /
+# local-service exposure primitive. It was deleted 2026-11-26; preview-port
+# proxying, if ever needed again, belongs in a separate, non-committed
+# local file, never in this shipped Caddyfile.
 :81 {
-	@transform_port_query {
-		query XTransformPort=*
-	}
-
-	handle @transform_port_query {
-		reverse_proxy localhost:{query.XTransformPort} {
-			header_up Host {host}
-			header_up X-Forwarded-For {remote_host}
-			header_up X-Forwarded-Proto {scheme}
-			header_up X-Real-IP {remote_host}
-		}
-	}
-
 	handle {
 		reverse_proxy localhost:3000 {
 			header_up Host {host}

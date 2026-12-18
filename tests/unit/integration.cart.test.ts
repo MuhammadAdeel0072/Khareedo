@@ -332,6 +332,11 @@ describe("stale-line cleanup on load (M-13)", () => {
     expect(details.items[0]).toMatchObject({ productId: product.id, quantity: 1, stock: 1 });
     expect(details.removed).toEqual([]);
     expect(await db.cartItem.count({ where: { cartId: cart.id } })).toBe(1);
+    // B1: the stored quantity is clamped to live stock on read, so the
+    // quote and placeOrder (which re-reads the stored quantity) agree.
+    expect(
+      (await db.cartItem.findUniqueOrThrow({ where: { id: details.items[0].itemId } })).quantity
+    ).toBe(1);
   });
 });
 

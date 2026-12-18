@@ -111,7 +111,9 @@ now covers both the trusted-proxy case and the untrusted fail-safe).
 What still needs the deployment decision (Q-01):
 
 - **What the proxy does:** the repo's `Caddyfile` sets
-  `header_up X-Forwarded-For {remote_host}` on both handlers. In Caddy,
+  `header_up X-Forwarded-For {remote_host}` on its handler (the
+  `XTransformPort` handler was removed in V-01, 2026-11-26 — only the
+  `localhost:3000` handler remains). In Caddy,
   that *replaces* the incoming header with the connecting client's IP
   (Caddy's default is to append, which would pass a spoofed value
   through); a client-supplied value cannot survive this Caddyfile.

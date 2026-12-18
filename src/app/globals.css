@@ -162,13 +162,6 @@
   .container-khd {
     @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
   }
-  .no-scrollbar::-webkit-scrollbar {
-    display: none;
-  }
-  .no-scrollbar {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
   .thin-scrollbar::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -176,9 +169,6 @@
   .thin-scrollbar::-webkit-scrollbar-thumb {
     background: oklch(0.85 0.01 130);
     border-radius: 999px;
-  }
-  .text-balance {
-    text-wrap: balance;
   }
   .trust-marquee-viewport {
     overflow: hidden;
@@ -204,35 +194,6 @@
     }
     .trust-marquee-track {
       animation: none;
-    }
-  }
-  /* Subtle entrance for cards/sections (NFR-27 — restrained) */
-  .animate-rise {
-    animation: rise 0.35s ease-out both;
-  }
-  @keyframes rise {
-    from {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-  .shimmer {
-    background: linear-gradient(
-      100deg,
-      oklch(0.96 0.005 120) 40%,
-      oklch(0.99 0.005 120) 50%,
-      oklch(0.96 0.005 120) 60%
-    );
-    background-size: 200% 100%;
-    animation: shimmer 1.4s infinite linear;
-  }
-  @keyframes shimmer {
-    to {
-      background-position: -200% 0;
     }
   }
 }

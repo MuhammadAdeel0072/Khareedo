@@ -67,7 +67,8 @@ function serialize(row: SerializableRefundRow) {
 
 export async function POST(request: Request) {
   // Stage 3 audit, L-2: wrapped in handleRoute so a non-auth throw
-  // (e.g. DB down) becomes a JSON 500 instead of Next.js's default
+  // (e.g. DB down) becomes a JSON error (B9: 503 for transient DB
+  // failures, 500 otherwise) instead of Next.js's default
   // HTML 500 page. The inner AuthError handling is unchanged.
   return handleRoute(async () => {
   try {
@@ -159,7 +160,7 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  // Stage 3 audit, L-2: same handleRoute wrap as POST (JSON 500, not HTML).
+  // Stage 3 audit, L-2: same handleRoute wrap as POST (JSON error, not HTML; B9: 503 for transient DB failures).
   return handleRoute(async () => {
   try {
     const user = await requireAdminMfaVerified();

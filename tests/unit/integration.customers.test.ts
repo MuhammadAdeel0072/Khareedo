@@ -42,7 +42,12 @@ async function seedCustomer(name: string) {
   return user;
 }
 
-async function seedOrder(userId: string, total: number, status = "CONFIRMED") {
+async function seedOrder(
+  userId: string,
+  total: number,
+  status = "CONFIRMED",
+  paymentStatus = "PAID"
+) {
   const ref = `KH-CUST-${randomUUID().slice(0, 8).toUpperCase()}`;
   return db.order.create({
     data: {
@@ -53,7 +58,7 @@ async function seedOrder(userId: string, total: number, status = "CONFIRMED") {
       customerPhone: "03001234567",
       status,
       paymentMethod: "COD",
-      paymentStatus: "PENDING",
+      paymentStatus,
       isGuest: false,
       idempotencyKey: `idem-${ref}`,
       subtotal: total,
@@ -109,6 +114,11 @@ describe("adminListCustomerSummaries pagination", () => {
     await seedCustomer("Clamp Test");
     const result = await adminListCustomerSummaries({ page: -3, perPage: 2 });
     expect(result.page).toBe(1);
+    // B14: a non-finite page (?page=Infinity) used to reach Prisma as
+    // skip: Infinity and 500; it now clamps to page 1.
+    const infinite = await adminListCustomerSummaries({ page: Infinity, perPage: 2 });
+    expect(infinite.page).toBe(1);
+    expect(infinite.items.length).toBeGreaterThan(0);
   });
 });
 
@@ -129,6 +139,9 @@ describe("adminGetCustomerById drill-down", () => {
     });
     const order = await seedOrder(user.id, 2500);
     await seedOrder(user.id, 500, "CANCELLED");
+    // B2: an unpaid (PENDING) order counts toward the plain "Orders" count
+    // but must NOT add to totalSpent, which is paid revenue only (D18).
+    await seedOrder(user.id, 1000, "CONFIRMED", "PENDING");
 
     const detail = await adminGetCustomerById(user.id);
     expect(detail).not.toBeNull();
@@ -137,7 +150,7 @@ describe("adminGetCustomerById drill-down", () => {
     expect(detail!.addresses[0].isDefault).toBe(true);
     // Cancelled orders count in the order list but not in the spent total.
     expect(detail!.orders.some((o) => o.id === order.id)).toBe(true);
-    expect(detail!.orderCount).toBe(1);
+    expect(detail!.orderCount).toBe(2);
     expect(detail!.totalSpent).toBe(2500);
   });
 

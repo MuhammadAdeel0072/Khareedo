@@ -161,6 +161,25 @@ describe("address defaults (exactly-one-default, server-side)", () => {
     expect(await listAddresses(user.id)).toHaveLength(2);
     expect(await defaultsFor(user.id)).toHaveLength(1);
   });
+
+  it("B13: unsetting the only default address is refused and changes nothing", async () => {
+    const user = await seedUser();
+    const only = await mustCreate(user.id);
+    expect(only.isDefault).toBe(true);
+
+    const refused = await updateAddress(user.id, only.id, addressInput({ label: "Home", isDefault: false }));
+    expect(refused.ok).toBe(false);
+    expect((await db.address.findUniqueOrThrow({ where: { id: only.id } })).isDefault).toBe(true);
+    expect(await defaultsFor(user.id)).toHaveLength(1);
+
+    // With a second address available, unsetting is fine once the other
+    // one is made the default.
+    const second = await mustCreate(user.id, { label: "Office" });
+    await updateAddress(user.id, second.id, addressInput({ label: "Office", isDefault: true }));
+    const allowed = await updateAddress(user.id, only.id, addressInput({ label: "Home", isDefault: false }));
+    expect(allowed.ok).toBe(true);
+    expect(await defaultsFor(user.id)).toHaveLength(1);
+  });
 });
 
 describe("address ownership + not-found", () => {
@@ -209,7 +228,11 @@ describe("address ownership + not-found", () => {
       new Request(`http://localhost/api/account/addresses/${address.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(addressInput({ label: "Renamed" })),
+        // B13: the rename keeps the address as default (isDefault: true),
+        // as the real edit form does — the helper defaults isDefault to
+        // false, which would be an explicit unset of the only default and
+        // is correctly refused with 422.
+        body: JSON.stringify(addressInput({ label: "Renamed", isDefault: true })),
       }),
       { params: Promise.resolve({ id: address.id }) }
     );

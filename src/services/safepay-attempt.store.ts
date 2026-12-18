@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { Payment, Prisma, PrismaClient } from "../../generated/postgres-client";
 import type { SafepayConfig } from "@/lib/safepay/config";
 import { wholePkrToMinor, type CheckoutRequest, type Tracker } from "@/lib/safepay/contracts";
+import { captureError } from "@/lib/error-monitoring";
 
 export type TrustedCheckoutOwner = { kind: "USER"; userId: string };
 export type OwnerBinding = Readonly<{ kind: "USER"; hash: string; userId: string }>;
@@ -312,9 +313,17 @@ export function createPrismaSafepayStore(database: PaymentDatabase) {
               : undefined,
           } });
         });
-      } catch {
+      } catch (error) {
         // Durable CREATING/authentication claim remains non-retryable even if the DB is unavailable.
-        // No raw persistence/provider exception is exposed or logged.
+        // No raw persistence/provider exception is exposed — but the failure
+        // is captured (B6) so the operator can see it instead of learning
+        // about it only from the 15-minute expiry sweep.
+        captureError(error, {
+          operation: "safepay-attempt-review",
+          code: "ATTEMPT_REVIEW_PERSISTENCE_FAILED",
+          paymentId: claim.paymentId,
+          orderId: claim.orderId,
+        });
       }
     },
   };

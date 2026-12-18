@@ -237,7 +237,7 @@ export default async function AdminDashboardPage() {
               <p className="py-8 text-center text-sm text-muted-foreground">No orders yet.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full min-w-[640px] text-sm">
                   <thead>
                     <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
                       <th className="pb-2 pr-3 font-semibold">Order</th>

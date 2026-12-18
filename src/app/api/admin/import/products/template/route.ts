@@ -1,7 +1,8 @@
 // Admin: downloadable Excel template for bulk product import.
 // GET /api/admin/import/products/template
 import { requireAdminMfaVerified } from "@/lib/auth-guard";
-import { handleRoute } from "@/lib/api";
+import { handleRoute, jsonError } from "@/lib/api";
+import { rateLimit } from "@/lib/rate-limit";
 import { buildWorkbook } from "@/lib/export/excel";
 import { db } from "@/lib/db";
 
@@ -10,7 +11,15 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   return handleRoute(async () => {
-    await requireAdminMfaVerified();
+    const admin = await requireAdminMfaVerified();
+    // V-11: per-admin read rate limit (60/min), mirroring the admin
+    // write routes.
+    const limit = rateLimit(`admin-import-template-read:${admin.id}`, 60, 60_000);
+    if (!limit.ok) {
+      return jsonError(`Too many requests. Please try again in ${limit.retryAfterSec}s.`, 429, undefined, {
+        headers: { "Retry-After": String(limit.retryAfterSec) },
+      });
+    }
 
     // Example rows use real category names so the first import can succeed as-is.
     const categories = await db.category.findMany({

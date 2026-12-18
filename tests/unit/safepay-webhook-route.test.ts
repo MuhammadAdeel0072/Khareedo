@@ -95,6 +95,12 @@ describe("Safepay webhook delivery route", () => {
     expect((await POST(request({ body: Buffer.alloc(1_048_577) }))).status).toBe(413);
   });
 
+  it("B8: answers an empty body with 400 INVALID_PAYLOAD, not 413", async () => {
+    const response = await POST(request({ body: Buffer.alloc(0) }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ ok: false, code: "INVALID_PAYLOAD" });
+  });
+
   it("binds only documented Safepay headers into verification input", async () => {
     const headers = new Headers({ "Content-Type": "application/json",
       "X-SFPY-SIGNATURE": "a".repeat(128), "X-SFPY-Event-Id": "evt_1", "X-Custom-Junk": "junk" });

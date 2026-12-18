@@ -262,10 +262,12 @@ describe("H-1/M-1 — cart write errors", () => {
     expect(res.headers.get("retry-after")).toBe("5");
   });
 
-  it("answers a DB outage on GET with a JSON 500 and no leak", async () => {
+  it("answers a DB outage on GET with a JSON 503 and no leak", async () => {
     mocks.getCartDetails.mockRejectedValue(mocks.prismaError("P1001", "Can't reach database server"));
     const res = await cartGET(new Request("http://localhost/api/cart"));
-    expect(res.status).toBe(500);
+    // B9: a transient DB failure is 503 + Retry-After, not a terminal 500.
+    expect(res.status).toBe(503);
+    expect(res.headers.get("retry-after")).toBe("5");
     expect(res.headers.get("content-type")).toContain("application/json");
     expect(JSON.stringify(await res.json())).not.toContain("P1001");
   });
@@ -396,10 +398,12 @@ describe("L-1 — enqueue-failure messages (register already fixed: verified)", 
 });
 
 describe("L-2 — JSON 500s, not HTML, on unexpected throws", () => {
-  it("refunds GET returns a JSON 500 when the service throws", async () => {
+  it("refunds GET returns a JSON 503 when the service throws a transient DB error", async () => {
     mocks.listRefunds.mockRejectedValue(new Error("P1001 Can't reach database server"));
     const res = await refundsGET(new Request("http://localhost/api/admin/payments/refunds"));
-    expect(res.status).toBe(500);
+    // B9: a transient DB failure is 503 + Retry-After, not a terminal 500.
+    expect(res.status).toBe(503);
+    expect(res.headers.get("retry-after")).toBe("5");
     expect(res.headers.get("content-type")).toContain("application/json");
     expect(JSON.stringify(await res.json())).not.toContain("P1001");
   });

@@ -656,7 +656,7 @@ describe("order placement integrity", () => {
       },
     });
     try {
-      const createOrder = (status: string, total: number, index: number) =>
+      const createOrder = (status: string, total: number, index: number, paymentStatus = "PENDING") =>
         db.order.create({
           data: {
             reference: `KHA${suffix}${index}`,
@@ -672,12 +672,15 @@ describe("order placement integrity", () => {
             shipCity: "Lahore",
             shipProvince: "Punjab",
             status,
+            paymentStatus,
             subtotal: total,
             total,
           },
         });
 
-      await createOrder("CONFIRMED", 1_250, 1);
+      // B2: totalSpent counts PAID revenue only, so the counted order is
+      // created PAID; the cancelled order stays unpaid and excluded.
+      await createOrder("CONFIRMED", 1_250, 1, "PAID");
       await createOrder("CANCELLED", 500, 2);
 
       const customer = (await adminListCustomerSummaries({ perPage: 1000 })).items.find(
@@ -1123,8 +1126,7 @@ describe("customer cancellation (Phase 3, chunk 2-final — H-11, D1/D2)", () =>
     expect(fresh.cancelledBy).toBe(`customer:${checkoutUserId}`);
   });
 
-  it("admin cancel also sets CANCELLED payment status for COD and legacy ONLINE", async () => {
-    const { product } = await seedProduct(3);
+  it("admin cancel also sets CANCELLED payment status for COD and legacy ONLINE", async () => {    const { product } = await seedProduct(3);
     await seedUserCart(checkoutUserId, [{ productId: product.id, quantity: 1 }]);
     const placed = await placeOrder(checkoutInput(`cancel-admin-cod-${Date.now()}`), checkoutUserId);
     expect(placed.ok).toBe(true);
@@ -1144,6 +1146,32 @@ describe("customer cancellation (Phase 3, chunk 2-final — H-11, D1/D2)", () =>
     expect((await db.order.findUniqueOrThrow({ where: { id: online.id } })).paymentStatus).toBe("CANCELLED");
     expect((await db.payment.findFirstOrThrow({ where: { orderId: online.id } })).status).toBe("CANCELLED");
     await clearUserCart(checkoutUserId);
+  });
+
+  it("B3: refuses to cancel a paid legacy ONLINE order (customer and admin) and changes nothing", async () => {
+    const { product } = await seedProduct(3);
+    const order = await createOrderWithItems([product], [1], {
+      userId: checkoutUserId,
+      paymentMethod: "ONLINE",
+      paymentStatus: "PAID",
+    });
+    await db.payment.create({ data: { orderId: order.id, provider: "ONLINE", amount: 1000, status: "PAID" } });
+    const stockBefore = (await db.inventory.findFirstOrThrow({ where: { productId: product.id, variantId: null } })).quantity;
+
+    expect(await customerCancelOrder(order.id, checkoutUserId)).toMatchObject({
+      ok: false,
+      code: "REVIEW_REQUIRED",
+    });
+    expect(await adminUpdateOrderStatus(order.id, "CANCELLED")).toMatchObject({ ok: false });
+    // Neither refusal changed anything: order, payment and stock untouched.
+    const fresh = await db.order.findUniqueOrThrow({ where: { id: order.id } });
+    expect(fresh.status).toBe("CONFIRMED");
+    expect(fresh.paymentStatus).toBe("PAID");
+    expect(fresh.cancelledAt).toBeNull();
+    expect((await db.payment.findFirstOrThrow({ where: { orderId: order.id } })).status).toBe("PAID");
+    expect((await db.inventory.findFirstOrThrow({ where: { productId: product.id, variantId: null } })).quantity).toBe(
+      stockBefore
+    );
   });
 });
 

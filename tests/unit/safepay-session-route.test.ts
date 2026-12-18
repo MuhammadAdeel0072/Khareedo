@@ -206,10 +206,12 @@ describe("Safepay checkout session route", () => {
     expect(await response.json()).toMatchObject({ ok: false, code: "BUSY" });
   });
 
-  it("returns a JSON 500 (not an HTML page) when cart resolution throws", async () => {
+  it("returns a JSON 503 (not an HTML page) when cart resolution throws a transient DB error", async () => {
     mocks.resolveCart.mockRejectedValue(new Error("P1001 Can't reach database server"));
     const response = await POST(request());
-    expect(response.status).toBe(500);
+    // B9: a transient DB failure is 503 + Retry-After, not a terminal 500.
+    expect(response.status).toBe(503);
+    expect(response.headers.get("retry-after")).toBe("5");
     expect(response.headers.get("content-type")).toContain("application/json");
     const body = await response.json();
     expect(body).toMatchObject({ ok: false });

@@ -10,6 +10,7 @@
 // delete it (an admin rejects it instead). No per-variant reviews: a
 // review is for the product, not a variant (Chunk 8).
 import { db } from "@/lib/db";
+import { clampPage } from "@/lib/api";
 
 export const REVIEW_PAGE_SIZE = 10;
 
@@ -256,7 +257,8 @@ export async function listApprovedReviews(
   pageSize: number;
   distribution: RatingDistribution;
 }> {
-  const safePage = Math.max(1, Math.floor(page) || 1);
+  // B14: clampPage also rejects non-finite pages (?page=Infinity).
+  const safePage = clampPage(page);
   const [rows, total, groups] = await Promise.all([
     db.review.findMany({
       where: { productId, status: "APPROVED" },
@@ -320,7 +322,8 @@ export async function listReviewsForAdmin(input: {
   perPage: number;
 }> {
   const perPage = Math.min(100, Math.max(1, Math.floor(input.perPage ?? 25) || 25));
-  const page = Math.max(1, Math.floor(input.page ?? 1) || 1);
+  // B14: clampPage also rejects non-finite pages (?page=Infinity).
+  const page = clampPage(input.page ?? 1);
   const status =
     input.status && (REVIEW_STATUSES as string[]).includes(input.status) ? input.status : undefined;
   const where = status ? { status } : {};

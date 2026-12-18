@@ -7,6 +7,7 @@ import { SearchBar } from "@/components/layout/search-bar";
 import { UserMenu } from "@/components/layout/user-menu";
 import { CartCountBadge } from "@/components/cart/cart-count-badge";
 import { WhatsAppIcon } from "@/components/layout/whatsapp-icon";
+import { buildWhatsAppUrl } from "@/lib/whatsapp-messages";
 import { getCategoryTree, type CategoryNode } from "@/services/categories.service";
 import type { StoreSettings } from "@/services/settings.service";
 import {
@@ -133,7 +134,7 @@ function TrustMarqueeItems({
         Need Help?
       </Link>
       <a
-        href={whatsappHref(settings.whatsapp_number, genericMessage(settings.store_name))}
+        href={buildWhatsAppUrl(settings.whatsapp_number, genericMessage(settings.store_name))}
         target="_blank"
         rel="noopener noreferrer"
         className="flex items-center gap-1.5 font-medium hover:underline"
@@ -241,10 +242,7 @@ function CategoryNav({ categories }: { categories: CategoryNode[] }) {
   );
 }
 
-// ─── WhatsApp helpers (client-side URL builders duplicated for RSC use) ───
-function whatsappHref(number: string, message: string): string {
-  return `https://wa.me/${number.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`;
-}
+// ─── WhatsApp helpers ───
 function genericMessage(storeName: string): string {
   return `Hello ${storeName}! I need some assistance with my shopping.`;
 }

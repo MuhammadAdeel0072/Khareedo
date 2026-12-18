@@ -27,8 +27,6 @@ const googleSecret = process.env.GOOGLE_CLIENT_SECRET;
 const googleEnabled = Boolean(googleId && googleSecret);
 const SLOW_AUTH_OPERATION_THRESHOLD_MS = 1_000;
 
-export const googleSignInEnabled = googleEnabled;
-
 async function timeGoogleAuthOperation<T>(
   operation: string,
   run: () => Promise<T>
@@ -77,9 +75,11 @@ if (AUTH_SECRET && AUTH_SECRET.length < 32) {
 // HTTPS with NEXTAUTH_URL set to the https origin: without it, NextAuth
 // derives the origin from request headers and serves the session cookie
 // without Secure. A non-localhost http:// URL in production is a
-// misconfiguration and fails fast; an unset NEXTAUTH_URL in production
-// warns loudly but does not throw, so plain-HTTP preview deployments
-// (which run NODE_ENV=production on localhost) keep working.
+// misconfiguration and fails fast; V-04: an unset NEXTAUTH_URL in
+// production now fails fast too, unless the localhost-preview escape
+// hatch KHAREEDO_ALLOW_MISSING_NEXTAUTH_URL=1 is set. Skipped during
+// `next build` (NEXT_PHASE=phase-production-build) so the build never
+// fails on this.
 if (process.env.NODE_ENV === "production") {
   const nextAuthUrl = process.env.NEXTAUTH_URL;
   if (nextAuthUrl) {
@@ -100,11 +100,17 @@ if (process.env.NODE_ENV === "production") {
           "Set NEXTAUTH_URL to the production https origin."
       );
     }
-  } else {
-    console.warn(
-      "[auth] NEXTAUTH_URL is not set in production — the session cookie " +
-        "will not be Secure and NextAuth derives the origin from request " +
-        "headers. Set NEXTAUTH_URL to the production https origin."
+  } else if (
+    process.env.NEXT_PHASE !== "phase-production-build" &&
+    process.env.KHAREEDO_ALLOW_MISSING_NEXTAUTH_URL !== "1"
+  ) {
+    throw new Error(
+      "KHAREEDO CONFIG ERROR: NEXTAUTH_URL is not set in production. " +
+        "Without it, NextAuth derives the origin from request headers and the " +
+        "session cookie is served without the Secure flag, so it can be " +
+        "intercepted and replayed on any plain-HTTP network path. " +
+        "Set NEXTAUTH_URL to the production https origin. " +
+        "Localhost previews only: set KHAREEDO_ALLOW_MISSING_NEXTAUTH_URL=1 to bypass."
     );
   }
 }

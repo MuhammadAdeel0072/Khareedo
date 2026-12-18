@@ -3,7 +3,7 @@
 // Floating WhatsApp button + product/cart inquiry messages (FR-33..37, BR-13).
 import { usePathname } from "next/navigation";
 import { WhatsAppIcon } from "@/components/layout/whatsapp-icon";
-import { buildCartInquiryMessage } from "@/lib/whatsapp-messages";
+import { buildCartInquiryMessage, buildWhatsAppUrl } from "@/lib/whatsapp-messages";
 import {
   Tooltip,
   TooltipContent,
@@ -20,9 +20,7 @@ export function WhatsAppFloat({
 }) {
   const pathname = usePathname();
   const hasInlineSupport = pathname.startsWith("/cart") || pathname.startsWith("/checkout");
-  const href = `https://wa.me/${number.replace(/\D/g, "")}?text=${encodeURIComponent(
-    `Hello ${storeName}! I need some assistance with my shopping.`
-  )}`;
+  const href = buildWhatsAppUrl(number, `Hello ${storeName}! I need some assistance with my shopping.`);
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -62,7 +60,7 @@ export function WhatsAppSupportLink({
   const message = `Hello ${storeName}! I need some assistance with my shopping.`;
   return (
     <a
-      href={`https://wa.me/${number.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`}
+      href={buildWhatsAppUrl(number, message)}
       target="_blank"
       rel="noopener noreferrer"
       className={className}
@@ -90,7 +88,7 @@ export function WhatsAppCartButton({
   const message = buildCartInquiryMessage(storeName, items, subtotal);
   return (
     <a
-      href={`https://wa.me/${number.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`}
+      href={buildWhatsAppUrl(number, message)}
       target="_blank"
       rel="noopener noreferrer"
       className={className}

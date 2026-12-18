@@ -12,6 +12,10 @@
  *  G. Coupon brute-force surface: invalid coupon returns error (no info leak)
  *  H. Checkout rate-limit present (11 rapid calls → expect at least one 429 only if configured > 10; informational)
  */
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = process.env.BASE || "http://localhost:3000";
 // Test credentials come from the environment (chosen when seeding — see
 // docs/SEEDING.md). Never hardcode passwords in this repo.
@@ -144,7 +148,7 @@ async function probeIDOR() {
   try {
     const out = execSync(
       `npx tsx -e 'import {db} from "./src/lib/db"; db.order.findMany({where:{userId:{not:null}},select:{id:true,userId:true,reference:true},take:10}).then(r=>{console.log(JSON.stringify(r));process.exit(0)})'`,
-      { cwd: "/home/z/my-project", encoding: "utf8", timeout: 90000 }
+      { cwd: REPO_ROOT, encoding: "utf8", timeout: 90000 }
     );
     rows = JSON.parse(out.trim().split("\n").pop());
   } catch {
@@ -192,7 +196,7 @@ async function probePriceTamper() {
   try {
     const out = execSync(
       `npx tsx -e 'import {db} from "./src/lib/db"; db.product.findFirst({select:{id:true}}).then(r=>{console.log(r.id);process.exit(0)})'`,
-      { cwd: "/home/z/my-project", encoding: "utf8", timeout: 90000 }
+      { cwd: REPO_ROOT, encoding: "utf8", timeout: 90000 }
     );
     pid = out.trim().split("\n").pop();
   } catch {
@@ -237,7 +241,7 @@ async function probePriceTamper() {
     try {
       const out = execSync(
         `npx tsx -e 'import {db} from "./src/lib/db"; db.order.findUnique({where:{id:"${placeData.orderId}"},select:{total:true,subtotal:true}}).then(r=>{console.log(JSON.stringify(r));process.exit(0)})'`,
-        { cwd: "/home/z/my-project", encoding: "utf8", timeout: 90000 }
+        { cwd: REPO_ROOT, encoding: "utf8", timeout: 90000 }
       );
       const row = JSON.parse(out.trim().split("\n").pop());
       record("E-3", "stored total NOT the injected Rs 1", "total>100", `total=${row.total}`, row.total !== null && Number(row.total) > 100);
@@ -261,7 +265,7 @@ async function probeCartValidation() {
   try {
     const out = execSync(
       `npx tsx -e 'import {db} from "./src/lib/db"; db.product.findFirst({select:{id:true}}).then(r=>{console.log(r.id);process.exit(0)})'`,
-      { cwd: "/home/z/my-project", encoding: "utf8", timeout: 90000 }
+      { cwd: REPO_ROOT, encoding: "utf8", timeout: 90000 }
     );
     pid = out.trim().split("\n").pop();
   } catch {

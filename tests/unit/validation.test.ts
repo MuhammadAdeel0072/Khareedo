@@ -22,6 +22,10 @@ describe("phone normalization (FR-19)", () => {
   it("rejects invalid numbers", () => {
     expect(pakPhoneSchema.safeParse("12345").success).toBe(false);
     expect(pakPhoneSchema.safeParse("abc").success).toBe(false);
+    // B12: "92" followed by a leading-zero number is malformed — it used
+    // to normalize to the undiallable "00012345678".
+    expect(pakPhoneSchema.safeParse("920012345678").success).toBe(false);
+    expect(pakPhoneSchema.safeParse("+920012345678").success).toBe(false);
   });
 });
 

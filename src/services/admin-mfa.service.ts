@@ -48,7 +48,6 @@ import {
 
 export const MFA_ISSUER = "Khareedo";
 export const MFA_RECOVERY_CODE_COUNT = 10;
-export const MFA_TOTP_STEP_WINDOW = 1; // re-exported for callers that log it
 
 export class MfaUnavailableError extends Error {
   constructor(message = "Administrator MFA is not configured.") {

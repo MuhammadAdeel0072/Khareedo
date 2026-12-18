@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Mail, MapPin, Phone, Truck, ShieldCheck, RotateCcw, Headset, Tag } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { WhatsAppIcon } from "@/components/layout/whatsapp-icon";
+import { buildWhatsAppUrl } from "@/lib/whatsapp-messages";
+import { formatPKR } from "@/lib/utils";
 import type { StoreSettings } from "@/services/settings.service";
 
 export function StoreFooter({ settings }: { settings: StoreSettings }) {
@@ -70,7 +72,7 @@ export function StoreFooter({ settings }: { settings: StoreSettings }) {
             <li className="flex items-start gap-2">
               <WhatsAppIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               <a
-                href={`https://wa.me/${settings.whatsapp_number.replace(/\D/g, "")}?text=${encodeURIComponent(`Hello ${settings.store_name}! I need some assistance with my shopping.`)}`}
+                href={buildWhatsAppUrl(settings.whatsapp_number, `Hello ${settings.store_name}! I need some assistance with my shopping.`)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:text-primary"
@@ -110,8 +112,4 @@ function TrustBadge({ icon, title, desc }: { icon: React.ReactNode; title: strin
       </div>
     </div>
   );
-}
-
-function formatPKR(n: number) {
-  return `Rs ${n.toLocaleString("en-PK")}`;
 }

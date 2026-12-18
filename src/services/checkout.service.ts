@@ -528,7 +528,10 @@ async function placeOrderImpl(
           deliveryFee,
           deliveryMethod: input.deliveryMethod,
           giftWrapCharge,
-          giftWrapSelected: giftWrapCharge > 0,
+          // B10: selected means "something was wrapped", not "a charge was
+          // applied" — free gift wrap (charge 0) must still record as
+          // selected, matching the per-line giftWrap flags.
+          giftWrapSelected: wrappedUnits > 0,
           giftWrapMessage: input.giftWrapMessage || null,
           couponCode,
           couponTitle: couponCode ? discountRule?.title ?? null : null,

@@ -212,8 +212,9 @@ export function CheckoutFlow({
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [completedQuoteRequest, setCompletedQuoteRequest] = useState<string | null>(null);
 
-  // Quantities are effective (live-stock-clamped), so a line can only be
-  // unavailable when it is out of stock — never by quantity over stock.
+  // Quantities are effective (live-stock-clamped) and the stored quantity
+  // is clamped to match on read (B1), so a line can only be unavailable
+  // when it is out of stock — never by quantity over stock.
   const purchasable = useMemo(() => cartState.items.filter((i) => !i.outOfStock), [cartState.items]);
   const hasStockProblem = purchasable.length < cartState.items.length;
   const wrappedUnits = useMemo(
@@ -1043,13 +1044,13 @@ export function CheckoutFlow({
                 </div>
                 <div className="mt-1 flex items-center justify-between gap-2">
                   <div
-                    className="inline-flex h-8 shrink-0 items-center rounded-md border"
+                    className="inline-flex h-9 shrink-0 items-center rounded-md border"
                     role="group"
                     aria-label={`Quantity for ${item.name}`}
                   >
                     <button
                       type="button"
-                      className="flex h-7 w-7 items-center justify-center rounded-l-md transition hover:bg-muted disabled:opacity-40"
+                      className="flex h-9 w-9 items-center justify-center rounded-l-md transition hover:bg-muted disabled:opacity-40"
                       onClick={() => updateQuantity(item.itemId, item.quantity - 1)}
                       disabled={placing || paymentAttemptInitiated || updatingItemId !== null || giftWrapPendingId !== null || item.quantity <= 1}
                       aria-label={`Decrease quantity of ${item.name}`}
@@ -1065,7 +1066,7 @@ export function CheckoutFlow({
                     </span>
                     <button
                       type="button"
-                      className="flex h-7 w-7 items-center justify-center rounded-r-md transition hover:bg-muted disabled:opacity-40"
+                      className="flex h-9 w-9 items-center justify-center rounded-r-md transition hover:bg-muted disabled:opacity-40"
                       onClick={() => updateQuantity(item.itemId, item.quantity + 1)}
                       disabled={placing || paymentAttemptInitiated || updatingItemId !== null || giftWrapPendingId !== null || item.quantity >= item.stock}
                       aria-label={`Increase quantity of ${item.name}`}
@@ -1092,7 +1093,14 @@ export function CheckoutFlow({
         {/* Coupon (D-06) */}
         <div>
           <Label htmlFor="coupon" className="text-xs text-muted-foreground">Coupon code</Label>
-          <div className="mt-1.5 flex gap-2">
+          {/* AI-04: a form wrapper so Enter applies the coupon, not just a click. */}
+          <form
+            className="mt-1.5 flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setCouponCode(couponInput.trim());
+            }}
+          >
             <Input
               id="coupon"
               value={couponInput}
@@ -1102,15 +1110,14 @@ export function CheckoutFlow({
               disabled={placing || paymentAttemptInitiated}
             />
             <Button
-              type="button"
+              type="submit"
               variant="secondary"
               className="h-10"
-              onClick={() => setCouponCode(couponInput.trim())}
               disabled={!couponInput.trim() || placing || paymentAttemptInitiated}
             >
               Apply
             </Button>
-          </div>
+          </form>
           {couponCode && (
             <div className="mt-2 flex items-center justify-between rounded-md bg-brand-50 px-2.5 py-1.5 text-xs">
               <span className="flex items-center gap-1 font-medium text-primary">

@@ -66,7 +66,12 @@ export async function POST(request: Request) {
   let body: Uint8Array;
   try {
     const buffer = await request.arrayBuffer();
-    if (buffer.byteLength < 1 || buffer.byteLength > MAX_BODY_BYTES) {
+    // B8: an empty body is a malformed payload (400), not "too large" —
+    // 413 is reserved for oversized payloads.
+    if (buffer.byteLength < 1) {
+      return reply(400, { ok: false, code: "INVALID_PAYLOAD" });
+    }
+    if (buffer.byteLength > MAX_BODY_BYTES) {
       return reply(413, { ok: false, code: "PAYLOAD_TOO_LARGE" });
     }
     body = new Uint8Array(buffer);

@@ -1,7 +1,7 @@
 // Inventory service — stock visibility & authorized updates (FR-40, FR-45, BR-14).
 import { db } from "@/lib/db";
 import { inventoryUpdateSchema } from "@/lib/validation";
-import { getPrismaErrorCode } from "@/lib/api";
+import { getPrismaErrorCode, clampPage } from "@/lib/api";
 import { ADMIN_PAGE_SIZE } from "@/lib/constants";
 import { ReservationWriteConflict, writeAvailableStock } from "@/services/reservation-writes";
 
@@ -83,7 +83,8 @@ export async function adminListInventory(input: {
   page?: number;
   perPage?: number;
 } = {}): Promise<AdminInventoryList> {
-  const page = Math.max(1, Math.floor(input.page ?? 1) || 1);
+  // B14: clampPage also rejects non-finite pages (?page=Infinity).
+  const page = clampPage(input.page ?? 1);
   const perPage = Math.min(100, Math.max(1, Math.floor(input.perPage ?? ADMIN_PAGE_SIZE) || ADMIN_PAGE_SIZE));
   const offset = (page - 1) * perPage;
   const trimmedQ = input.q?.trim() ?? "";

@@ -141,11 +141,18 @@ export function HeroCarousel({ banners }: { banners: HeroBanner[] }) {
                 aria-current={selected === i}
                 aria-label={`Go to banner ${i + 1}`}
                 onClick={() => emblaApi?.scrollTo(i)}
-                className={cn(
-                  "h-1.5 rounded-full transition-all",
-                  selected === i ? "w-6 bg-primary" : "w-1.5 bg-primary/30 hover:bg-primary/50"
-                )}
-              />
+                // R5: the visual dot stays 6px tall, but the button is a
+                // 32px-tall hit area (flex + padding) so it is tappable on
+                // mobile, where the prev/next arrows are hidden.
+                className="group flex h-8 items-center px-1"
+              >
+                <span
+                  className={cn(
+                    "block h-1.5 rounded-full transition-all",
+                    selected === i ? "w-6 bg-primary" : "w-1.5 bg-primary/30 group-hover:bg-primary/50"
+                  )}
+                />
+              </button>
             ))}
           </div>
         </>
