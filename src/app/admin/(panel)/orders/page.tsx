@@ -255,7 +255,7 @@ export default async function AdminOrdersPage({
       </div>
 
       {result.pages > 1 && (
-        <div className="mt-4 flex justify-center gap-2">
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
           {Array.from({ length: result.pages }, (_, i) => i + 1).map((p) => (
             <Link
               key={p}

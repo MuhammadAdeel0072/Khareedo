@@ -51,6 +51,14 @@ function first(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
 
+// AI-01: a non-numeric price bound (?min=abc) must be dropped, not passed
+// to Prisma as NaN (which 500s the listing) — same class as B14's page fix.
+function finiteNumber(v: string | undefined): number | undefined {
+  if (v === undefined) return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : undefined;
+}
+
 export default async function ProductsPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const q = first(params.q);
@@ -70,8 +78,8 @@ export default async function ProductsPage({ searchParams }: PageProps) {
       brand,
       sort: sort as "featured",
       page,
-      minPrice: min !== undefined ? Number(min) : undefined,
-      maxPrice: max !== undefined ? Number(max) : undefined,
+      minPrice: finiteNumber(min),
+      maxPrice: finiteNumber(max),
       inStockOnly,
       perPage: 12,
     }),

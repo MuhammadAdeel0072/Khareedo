@@ -21,7 +21,7 @@ import { getRequestSession, getSessionUser } from "@/lib/auth-guard";
 import { getWishlistProductIds } from "@/services/wishlist.service";
 import { discountPercent, formatPKR } from "@/lib/utils";
 import { RETURNS_WINDOW, STANDARD_DELIVERY_WINDOW } from "@/lib/delivery";
-import { buildProductInquiryMessage } from "@/lib/whatsapp-messages";
+import { buildProductInquiryMessage, buildWhatsAppUrl } from "@/lib/whatsapp-messages";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -80,9 +80,10 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
     ? Math.min(...product.variants.map((v) => v.priceOverride ?? product.price))
     : null;
 
-  const waHref = `https://wa.me/${settings.whatsapp_number.replace(/\D/g, "")}?text=${encodeURIComponent(
+  const waHref = buildWhatsAppUrl(
+    settings.whatsapp_number,
     buildProductInquiryMessage(settings.store_name, product.name, product.price)
-  )}`;
+  );
 
   return (
     <div className="container-khd py-6">

@@ -8,6 +8,7 @@ import { getSessionUser } from "@/lib/auth-guard";
 import { formatPKR, formatDateTime } from "@/lib/utils";
 import { STATUS_BADGE_CLASSES } from "@/lib/constants";
 import { WhatsAppIcon } from "@/components/layout/whatsapp-icon";
+import { buildWhatsAppUrl } from "@/lib/whatsapp-messages";
 import { ProductImage } from "@/components/products/product-image";
 import { getCachedSettings } from "@/services/settings.service";
 import { Badge } from "@/components/ui/badge";
@@ -216,9 +217,10 @@ export default async function OrderPage({
           </Button>
         )}
         <a
-          href={`https://wa.me/${settings.whatsapp_number.replace(/\D/g, "")}?text=${encodeURIComponent(
+          href={buildWhatsAppUrl(
+            settings.whatsapp_number,
             `Hello ${settings.store_name}! I have a question about my order ${order.reference}.`
-          )}`}
+          )}
           target="_blank"
           rel="noopener noreferrer"
           className="flex h-10 w-full items-center justify-center gap-2 rounded-md border border-whatsapp/40 px-4 text-sm font-medium text-whatsapp-dark transition hover:bg-whatsapp/10 sm:w-auto"

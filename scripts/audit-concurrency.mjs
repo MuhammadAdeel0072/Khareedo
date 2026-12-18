@@ -11,6 +11,10 @@
  * Cleanup: cancels + deletes created orders, restores inventory.
  */
 import { execSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 import {
   checkLocalBaseUrl,
   checkLocalPostgresTarget,
@@ -61,7 +65,7 @@ console.log("audit-concurrency: app database target: loopback (verified server-s
 
 function tsx(script) {
   return execSync(`npx tsx -e '${script}'`, {
-    cwd: "/home/z/my-project",
+    cwd: REPO_ROOT,
     encoding: "utf8",
     timeout: 120000,
   });

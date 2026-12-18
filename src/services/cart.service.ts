@@ -212,6 +212,26 @@ export async function getCartDetailsForCart(
     }
     const staleIds = new Set(stale.map((row) => row.itemId));
 
+    // B1: write clamped quantities back to the stored CartItem. A line whose
+    // stock dropped after it was added is displayed at the effective
+    // quantity, so the stored quantity must match — otherwise placeOrder
+    // re-reads the stored quantity and rejects the overstock the quote
+    // already priced. Lines with reduced-but-nonzero stock are clamped;
+    // zero-stock lines were already deleted above.
+    const overstocked = rows.filter(
+      (row) => !staleIds.has(row.itemId) && row.quantity > Math.max(0, row.stock ?? 0)
+    );
+    if (overstocked.length > 0) {
+      await Promise.all(
+        overstocked.map((row) =>
+          db.cartItem.update({
+            where: { id: row.itemId },
+            data: { quantity: Math.max(0, row.stock ?? 0) },
+          })
+        )
+      );
+    }
+
     for (const row of rows) {
       if (staleIds.has(row.itemId)) continue;
 
@@ -220,10 +240,10 @@ export async function getCartDetailsForCart(
       // Clamp the effective quantity to available stock. The returned
       // quantity IS the effective quantity: display, line totals and the
       // subtotal all use it, so the cart subtotal equals the checkout
-      // quote subtotal. The stored CartItem quantity may be higher (stock
-      // dropped after the item was added); placeOrder re-reads the stored
-      // quantity inside its transaction and rejects that overstock by name
-      // instead of silently fulfilling a smaller quantity.
+      // quote subtotal. The stored CartItem quantity is clamped to the
+      // same value above (B1), so placeOrder — which re-reads the stored
+      // quantity inside its transaction — can no longer reject an
+      // overstock the quote already priced.
       const effectiveQuantity = Math.min(
         row.quantity,
         Math.max(0, stock)

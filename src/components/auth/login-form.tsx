@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { WhatsAppIcon } from "@/components/layout/whatsapp-icon";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { safeCallbackUrl } from "@/lib/auth-client";
+import { buildWhatsAppUrl } from "@/lib/whatsapp-messages";
 
 export function LoginForm({
   googleEnabled,
@@ -162,7 +163,7 @@ export function LoginForm({
       <p className="mt-4 text-center text-xs text-muted-foreground">
         Need assistance? Message us on{" "}
         <a
-          href={`https://wa.me/${whatsappNumber.replace(/\D/g, "")}`}
+          href={buildWhatsAppUrl(whatsappNumber, "")}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-0.5 font-medium text-whatsapp-dark hover:underline"

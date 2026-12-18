@@ -3,9 +3,10 @@
 import ZAI from "z-ai-web-dev-sdk";
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 import { PRODUCTS } from "./catalog";
 
-const ROOT = "/home/z/my-project/public/images";
+const ROOT = fileURLToPath(new URL("../public/images", import.meta.url));
 const PRODUCT_DIR = path.join(ROOT, "products");
 const BANNER_DIR = path.join(ROOT, "banners");
 

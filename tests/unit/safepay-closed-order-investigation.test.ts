@@ -150,7 +150,7 @@ describe("Closed-order Safepay investigation", () => {
             checkoutClosedAt: { not: null },
           }),
         }),
-        take: 11,
+        take: 10,
       })
     );
     expect(mocks.fetchTracker).toHaveBeenCalledWith({
@@ -379,13 +379,15 @@ describe("Closed-order Safepay investigation", () => {
     expect(mocks.observe).toHaveBeenCalledTimes(1);
   });
 
-  it("refuses partial investigation when more than ten attempts exist", async () => {
-    mocks.findMany.mockResolvedValue(
-      Array.from(
-        { length: 11 },
-        (_, index) => makeAttempt(index + 1, `tracker_${index + 1}`)
+  it("B7: investigates more than ten attempts by paginating instead of refusing", async () => {
+    // Page 1: 10 attempts; page 2: the 11th. The old take:11 +
+    // TOO_MANY_ATTEMPTS guard refused this order outright; pagination
+    // investigates every attempt.
+    mocks.findMany
+      .mockResolvedValueOnce(
+        Array.from({ length: 10 }, (_, index) => makeAttempt(index + 1, `tracker_${index + 1}`))
       )
-    );
+      .mockResolvedValueOnce([makeAttempt(11, "tracker_11")]);
 
     const result = await runner().run(
       "investigate_closed_order_payment",
@@ -394,12 +396,16 @@ describe("Closed-order Safepay investigation", () => {
     );
 
     expect(result).toMatchObject({
-      outcome: "blocked",
-      code: "TOO_MANY_ATTEMPTS",
+      outcome: "review_required",
+      attempts: expect.arrayContaining([
+        { attemptNumber: 1, outcome: "review_required" },
+        { attemptNumber: 11, outcome: "review_required" },
+      ]),
     });
+    expect((result as { attempts?: unknown[] }).attempts).toHaveLength(11);
 
-    expect(mocks.fetchTracker).not.toHaveBeenCalled();
-    expect(mocks.observe).not.toHaveBeenCalled();
+    expect(mocks.fetchTracker).toHaveBeenCalledTimes(11);
+    expect(mocks.observe).toHaveBeenCalledTimes(11);
   });
   function readyAttempt() {
     return {

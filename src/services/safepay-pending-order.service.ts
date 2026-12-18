@@ -144,12 +144,16 @@ export function createSafepayPendingOrderService(dependencies: {
               promotionTitle = promo.promotion.title;
             }
           }
+          // B10: giftWrapSelected is derived from whether anything was
+          // wrapped, not from the charge — free gift wrap (charge 0) must
+          // still record as selected.
+          const giftWrapUnits = cart.items.reduce((sum, item) => sum + (item.giftWrap ? item.quantity : 0), 0);
           const pricing = computeOrderPricing({
             lines: resolvedLines.map(line => ({ productId: line.item.productId, unitPrice: line.unitPrice, quantity: line.item.quantity })),
             discount, delivery: { standardFee: settings.delivery_fee_standard, expressFee: settings.delivery_fee_express,
               freeThreshold: settings.free_delivery_threshold }, deliveryMethod: input.deliveryMethod,
             giftWrap: { enabled: settings.gift_wrap_enabled, charge: settings.gift_wrap_charge },
-            giftWrapUnits: cart.items.reduce((sum, item) => sum + (item.giftWrap ? item.quantity : 0), 0),
+            giftWrapUnits,
           });
           if (Object.values(pricing).some(value => !Number.isSafeInteger(value) || value < 0 || value > 2_147_483_647))
             throw new PendingConflict("INVALID_REQUEST");
@@ -168,7 +172,7 @@ export function createSafepayPendingOrderService(dependencies: {
             shipFullName: input.address.fullName, shipPhone: input.address.phone, shipLine1: input.address.line1,
             shipLine2: input.address.line2 || null, shipCity: input.address.city, shipProvince: input.address.province,
             shipPostalCode: input.address.postalCode || null, status: "PENDING", paymentMethod: "ONLINE", paymentStatus: "PENDING",
-            ...pricing, deliveryMethod: input.deliveryMethod, giftWrapSelected: pricing.giftWrapCharge > 0,
+            ...pricing, deliveryMethod: input.deliveryMethod, giftWrapSelected: giftWrapUnits > 0,
             giftWrapMessage: input.giftWrapMessage || null, notes: input.notes || null,
             couponCode: coupon?.code ?? null, couponTitle: coupon ? discount?.title ?? null : null,
             // First-order claim (R-1, migration 20261121000001): the flag

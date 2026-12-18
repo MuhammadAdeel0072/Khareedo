@@ -43,7 +43,9 @@ export async function POST(request: Request) {
     let contentType: string;
     let extension: string;
     try {
-      ({ bytes, contentType, extension } = await fetchRemoteImage(parsed.data.url));
+      // V-07: require HTTPS, matching the product image import route —
+      // a banner fetched over plain HTTP can be tampered with in transit.
+      ({ bytes, contentType, extension } = await fetchRemoteImage(parsed.data.url, { requireHttps: true }));
     } catch (error) {
       if (error instanceof SsrfBlockedError) {
         return jsonError(error.message, 422, { code: "IMPORT_BLOCKED" });

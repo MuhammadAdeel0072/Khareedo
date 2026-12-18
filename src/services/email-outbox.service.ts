@@ -91,6 +91,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
+import { clampPage } from "@/lib/api";
 import {
   classifyEmailSendError,
   isEmailDeliveryConfigured,
@@ -717,7 +718,8 @@ export async function listEmailOutboxEntries(input: {
   page?: number;
   perPage?: number;
 }): Promise<{ entries: EmailOutboxEntry[]; total: number; page: number; perPage: number }> {
-  const page = Math.max(1, Math.floor(input.page ?? 1));
+  // B14: clampPage also rejects non-finite pages (?page=Infinity).
+  const page = clampPage(input.page ?? 1);
   const perPage = Math.min(100, Math.max(1, Math.floor(input.perPage ?? 25)));
   const where: { status?: string } = {};
   if (input.status && (EMAIL_OUTBOX_STATUSES as readonly string[]).includes(input.status)) {

@@ -1,6 +1,7 @@
 // Builds a test .xlsx for the admin import endpoint using REAL category names
 // from the database: 2 valid rows, 1 duplicate-of-existing row, 1 bad category.
 import ExcelJS from "exceljs";
+import { fileURLToPath } from "node:url";
 import { PrismaClient } from "../generated/sqlite-client/index.js";
 
 const db = new PrismaClient();
@@ -23,7 +24,7 @@ try {
   ws.addRow([existing?.name ?? "Definitely Missing Product", cats[0]?.name ?? "Watches", "", 500, null, 3]); // → skipped (already exists)
   ws.addRow(["Bad Category Row", "NoSuchCategoryXYZ", "", 500, null, 3]); // → failed (unknown category)
 
-  await wb.xlsx.writeFile("/home/z/my-project/scripts/tmp-import.xlsx");
+  await wb.xlsx.writeFile(fileURLToPath(new URL("./tmp-import.xlsx", import.meta.url)));
   console.log(JSON.stringify({ ok: true, cats: cats.map((c) => c.name), dupOf: existing?.name }));
 } finally {
   await db.$disconnect();

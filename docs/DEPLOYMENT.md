@@ -137,9 +137,10 @@ per-IP features degraded rather than spoofable.
 ## The Caddyfile (retained, status unverified)
 
 The repo's `Caddyfile` listens on plain HTTP `:81` and proxies to
-`localhost:3000`, with an `XTransformPort` query handler that forwards to
-an arbitrary localhost port. **Nothing in the repo establishes that this
-file is the production proxy** (see `docs/SECURITY-HEADERS.md` for the
+`localhost:3000` only. The `XTransformPort` query handler that used to
+forward to an arbitrary localhost port was removed (V-01, 2026-11-26):
+it was an unauthenticated SSRF / local-service exposure primitive.
+**Nothing in the repo establishes that this file is the production proxy** (see `docs/SECURITY-HEADERS.md` for the
 full trust analysis), and it dates from the initial project checkpoint.
 It appears to serve the sandbox preview, not production. It is retained
 because its production use cannot be established, and deleting a proxy

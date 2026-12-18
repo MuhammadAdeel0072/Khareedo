@@ -3,14 +3,14 @@ import type { Metadata } from "next";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { WhatsAppIcon } from "@/components/layout/whatsapp-icon";
 import { getCachedSettings } from "@/services/settings.service";
-import { buildInquiryMessage } from "@/lib/whatsapp-messages";
+import { buildInquiryMessage, buildWhatsAppUrl } from "@/lib/whatsapp-messages";
 
 export const metadata: Metadata = { title: "Contact Us" };
 export const dynamic = "force-dynamic";
 
 export default async function ContactPage() {
   const settings = await getCachedSettings();
-  const waHref = `https://wa.me/${settings.whatsapp_number.replace(/\D/g, "")}?text=${encodeURIComponent(buildInquiryMessage(settings.store_name))}`;
+  const waHref = buildWhatsAppUrl(settings.whatsapp_number, buildInquiryMessage(settings.store_name));
 
   return (
     <div className="container-khd max-w-2xl py-12">

@@ -41,7 +41,15 @@ export async function POST(request: Request, ctx: Ctx) {
       }
       const result = await customerCancelOrder(id, user.id, typeof reason === "string" ? reason : null);
       if (!result.ok) {
-        const status = result.code === "NOT_FOUND" ? 404 : result.code === "INVALID_STATUS" ? 409 : 422;
+        // B3: a paid legacy ONLINE order refuses cancellation with
+        // REVIEW_REQUIRED — a conflict with the payment state, not a
+        // malformed request.
+        const status =
+          result.code === "NOT_FOUND"
+            ? 404
+            : result.code === "INVALID_STATUS" || result.code === "REVIEW_REQUIRED"
+              ? 409
+              : 422;
         return jsonError(result.error ?? "Unable to cancel this order.", status, { code: result.code });
       }
       return jsonOk({ order: result.order, alreadyCancelled: result.alreadyCancelled ?? false });

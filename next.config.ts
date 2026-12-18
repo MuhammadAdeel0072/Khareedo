@@ -84,7 +84,7 @@ const nextConfig: NextConfig = {
   // header (Phase 2, area D): it is fingerprinting information an attacker
   // uses to pick version-specific exploits, and nothing in the app reads it.
   poweredByHeader: false,
-  reactStrictMode: false,
+  reactStrictMode: true,
   experimental: {
     // Barrel-import optimisation for the large icon/chart/carousel libs
     // (build-time transform only; verified by a production build).

@@ -607,8 +607,23 @@ describe.skipIf(process.env.KHAREEDO_DISPOSABLE_SQLITE_TEST !== "1")("catalogue 
     await db.product.delete({ where: { id: expensive.id } });
   });
 
-  it("filters the admin list by status and category", async () => {
-    const catA = await category();
+  it("AI-01: non-finite price bounds are dropped instead of 500ing the listing", async () => {
+    const active = await category();
+    const cheap = await product({ categoryId: active.id, brand: "Acme", price: 100 });
+    const pricey = await product({ categoryId: active.id, brand: "Acme", price: 5000 });
+
+    // ?min=abc / ?max=abc reach the service as NaN; the bound must be
+    // ignored, not handed to Prisma.
+    const unfiltered = await listProducts({ minPrice: NaN, maxPrice: NaN });
+    expect(unfiltered.items.some((p) => p.id === cheap.id)).toBe(true);
+    expect(unfiltered.items.some((p) => p.id === pricey.id)).toBe(true);
+
+    const bounded = await listProducts({ minPrice: 1000, maxPrice: NaN });
+    expect(bounded.items.some((p) => p.id === cheap.id)).toBe(false);
+    expect(bounded.items.some((p) => p.id === pricey.id)).toBe(true);
+  });
+
+  it("filters the admin list by status and category", async () => {    const catA = await category();
     const catB = await category();
     const archived = await product({ categoryId: catA.id });
     await adminArchiveProduct(archived.id);

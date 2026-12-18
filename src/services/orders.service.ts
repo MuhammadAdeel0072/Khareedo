@@ -7,6 +7,7 @@ import {
   STOCK_RESTORING_STATUSES,
   type OrderStatus,
 } from "@/lib/constants";
+import { clampPage } from "@/lib/api";
 import { withPerformanceTiming } from "@/lib/performance-timing";
 import { ReservationIntegrityError, cancelPaidManagedOrder, updateManagedOrderStatus } from "@/services/safepay-reservations.service";
 import { recordOrderStatusHistory } from "@/services/order-status-history.service";
@@ -38,7 +39,8 @@ export async function getUserOrders(userId: string, page = 1, perPage = 10) {
   // Negative / NaN pages must not reach Prisma: a negative skip throws and
   // the order-history page 500s (?page=-5). Clamp like the other list
   // services (listProducts, adminListOrders, listAdminAuditLogs).
-  const safePage = Math.max(1, Math.floor(page) || 1);
+  // B14: clampPage also rejects non-finite pages (?page=Infinity).
+  const safePage = clampPage(page);
   return withPerformanceTiming("orders.history", async () => {
   const [rows, total] = await Promise.all([
     db.order.findMany({
@@ -126,7 +128,7 @@ function cancelledByLabel(actor: CancelActor): string {
 export interface CancelOrderResult {
   ok: boolean;
   error?: string;
-  code?: "NOT_FOUND" | "INVALID_STATUS" | "ERROR";
+  code?: "NOT_FOUND" | "INVALID_STATUS" | "ERROR" | "REVIEW_REQUIRED";
   alreadyCancelled?: boolean;
   order?: { id: string; reference: string; status: string; paymentStatus: string };
 }
@@ -282,6 +284,19 @@ export async function customerCancelOrder(
         return { ok: false, error: "Reservation integrity requires review. No changes were committed.", code: "ERROR" };
       throw error;
     }
+  }
+
+  // B3: a paid legacy ONLINE order must not be cancelled outright — the
+  // captured Payment row would stay PAID with no refund created, stranding
+  // the money. Refuse with a review-required error; nothing is changed.
+  // (Managed orders are handled above by the reservation state machine,
+  // which keeps the captured payment PAID for the manual refund flow.)
+  if (order.paymentMethod === "ONLINE" && order.paymentStatus === "PAID") {
+    return {
+      ok: false,
+      error: "This order has already been paid online. Cancellation needs refund review — please contact support.",
+      code: "REVIEW_REQUIRED",
+    };
   }
 
   // Legacy (COD / pre-managed) orders: same claim discipline as the admin path.
@@ -441,7 +456,7 @@ export function adminOrderListWhere(filters: AdminOrderFilters): Prisma.OrderWhe
 }
 
 export async function adminListOrders(filters: AdminOrderFilters) {
-  const page = Math.max(1, filters.page ?? 1);
+  const page = clampPage(filters.page ?? 1);
   const perPage = 15;
   const where = adminOrderListWhere(filters);
   const [rows, total] = await Promise.all([
@@ -608,6 +623,16 @@ export async function adminUpdateOrderStatus(
   }
   if (order.paymentMethod === "ONLINE" && order.paymentStatus !== "PAID" && next !== "CANCELLED")
     return { ok: false, error: "Unpaid online orders cannot be fulfilled." };
+
+  // B3: a paid legacy ONLINE order cannot be cancelled outright — the
+  // captured Payment row would stay PAID with no refund created, stranding
+  // the money. Refuse; the refund flow must review it first. Nothing is
+  // changed (no order/payment/inventory/coupon writes).
+  if (order.paymentMethod === "ONLINE" && order.paymentStatus === "PAID" && next === "CANCELLED")
+    return {
+      ok: false,
+      error: "This order has already been paid online. Cancellation needs refund review before it can be cancelled.",
+    };
 
   const current = order.status as OrderStatus;
   const allowed = ORDER_STATUS_TRANSITIONS[current] ?? [];

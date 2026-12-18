@@ -17,7 +17,11 @@ export const pakPhoneSchema = z
   .pipe(
     z
       .string()
-      .regex(/^(\+?92|0)?[0-9]{10}$/, "Please enter a valid phone number (e.g. 0300 1234567)")
+      // B12: the 92-prefixed form must not be followed by a leading zero —
+      // "920012345678" used to pass and normalize to the undiallable
+      // "00012345678". The (?!0) lookahead rejects it while 0300…,
+      // 300… and +92300… stay valid.
+      .regex(/^(\+?92(?!0)|0)?[0-9]{10}$/, "Please enter a valid phone number (e.g. 0300 1234567)")
       .transform((v) => {
         const digits = v.replace(/\D/g, "");
         if (digits.startsWith("92")) return `0${digits.slice(2)}`;
@@ -34,11 +38,6 @@ export const registerSchema = z.object({
   // 7-final) so the verification link lands here instead of "/account".
   // Validated again at send time by safeCallbackUrl.
   callbackUrl: z.string().max(2048).optional(),
-});
-
-export const loginSchema = z.object({
-  email: emailSchema,
-  password: z.string().min(1, "Please enter your password"),
 });
 
 export const profileSchema = z.object({

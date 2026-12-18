@@ -8,6 +8,10 @@
  * NOTE: run against localhost prod build; numbers are relative, not internet-scale.
  */
 import { execSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const BASE = "http://localhost:3000";
 const LEVELS = [10, 50, 100];
@@ -17,7 +21,7 @@ let productId;
 try {
   const out = execSync(
     `npx tsx -e 'import {db} from "./src/lib/db"; db.product.findFirst({select:{id:true}}).then(r=>{console.log(r.id);process.exit(0)})'`,
-    { cwd: "/home/z/my-project", encoding: "utf8", timeout: 90000 }
+    { cwd: REPO_ROOT, encoding: "utf8", timeout: 90000 }
   );
   productId = out.trim().split("\n").pop();
 } catch {

@@ -11,6 +11,7 @@
 // recovery codes, or payment secrets. sanitizeAuditMetadata strips keys
 // matching sensitive patterns before anything is written.
 import { db } from "@/lib/db";
+import { clampPage } from "@/lib/api";
 import { clientIp } from "@/lib/rate-limit";
 import { getPerformanceRequestId } from "@/lib/performance-timing";
 import { captureError } from "@/lib/error-monitoring";
@@ -277,7 +278,8 @@ export async function listAdminAuditLogs(filters: AdminAuditLogFilters = {}): Pr
   page: number;
   perPage: number;
 }> {
-  const page = Math.max(1, Math.floor(filters.page ?? 1));
+  // B14: clampPage also rejects non-finite pages (?page=Infinity).
+  const page = clampPage(filters.page ?? 1);
   const perPage = Math.min(100, Math.max(1, Math.floor(filters.perPage ?? 25)));
   const where: {
     adminUserId?: string;

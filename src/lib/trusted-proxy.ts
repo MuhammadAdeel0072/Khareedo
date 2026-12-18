@@ -295,3 +295,27 @@ export function isTrustedProxyIp(ip: string): boolean {
 export function warnTrustedProxyStartup(): void {
   maybeWarnUnset(loadConfig().length, process.env.TRUSTED_PROXY_IPS ?? "");
 }
+
+/**
+ * V-02: production fail-fast for the unset-proxy state. When
+ * TRUSTED_PROXY_IPS is unset, every per-IP rate limit collapses into one
+ * shared "unknown" bucket — a single attacker failing 10 logins locks out
+ * every login for 15 minutes. Production must not boot in that state.
+ * Escape hatch (localhost previews only): set
+ * KHAREEDO_ALLOW_UNSET_TRUSTED_PROXY_IPS=1. Skipped during `next build`
+ * (NEXT_PHASE=phase-production-build) so the build never fails on this.
+ */
+export function requireTrustedProxyInProduction(): void {
+  if (process.env.NODE_ENV !== "production") return;
+  if (process.env.NEXT_PHASE === "phase-production-build") return;
+  if (isTrustedProxyConfigured()) return;
+  if (process.env.KHAREEDO_ALLOW_UNSET_TRUSTED_PROXY_IPS === "1") return;
+  throw new Error(
+    "KHAREEDO CONFIG ERROR: TRUSTED_PROXY_IPS is not set in production. " +
+      "Without a trusted proxy, every per-IP rate limit collapses into one shared " +
+      "\"unknown\" bucket, so a single attacker failing 10 logins locks out ALL logins " +
+      "for 15 minutes (login denial-of-service). Set TRUSTED_PROXY_IPS to the " +
+      "production proxy's real IP(s) — see docs/DEPLOYMENT.md. " +
+      "Localhost previews only: set KHAREEDO_ALLOW_UNSET_TRUSTED_PROXY_IPS=1 to bypass."
+  );
+}

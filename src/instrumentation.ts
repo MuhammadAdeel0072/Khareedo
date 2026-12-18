@@ -37,7 +37,7 @@
 // compiler statically flags `process.on` as unsupported even behind a
 // runtime guard, so it must not appear in this file.
 import { captureError } from "@/lib/error-monitoring";
-import { warnTrustedProxyStartup } from "@/lib/trusted-proxy";
+import { requireTrustedProxyInProduction, warnTrustedProxyStartup } from "@/lib/trusted-proxy";
 
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
@@ -50,6 +50,14 @@ export async function register() {
   // global bucket — operators must see this at boot, not discover it
   // from a lockout. Also evaluated lazily on first trusted-proxy use.
   warnTrustedProxyStartup();
+
+  // V-02: production fail-fast — an unset TRUSTED_PROXY_IPS in production
+  // is a login denial-of-service (one shared rate-limit bucket for every
+  // client), so the server refuses to boot. Escape hatch
+  // KHAREEDO_ALLOW_UNSET_TRUSTED_PROXY_IPS=1 is for localhost previews
+  // only. Never throws during `next build` (register() already returns
+  // early for phase-production-build, and the check guards it too).
+  requireTrustedProxyInProduction();
 
   // Payment maintenance worker. Its opt-out (PAYMENT_MAINTENANCE_WORKER=off)
   // guards ONLY this worker: it must never prevent the email outbox worker

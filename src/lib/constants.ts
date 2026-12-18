@@ -3,7 +3,6 @@
 export const SITE_NAME = "Khareedo";
 export const SITE_TAGLINE = "Everyday essentials. Better choices.";
 
-export const PRODUCTS_PER_PAGE = 12;
 export const ADMIN_PAGE_SIZE = 15;
 
 // Order status state machine (docs/REQUIREMENTS-TRACEABILITY.md §6)
@@ -39,10 +38,6 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const PAYMENT_STATUSES = ["PENDING", "PAID", "FAILED", "REFUNDED", "CANCELLED"] as const;
 
-export const DELIVERY_METHODS = ["STANDARD", "EXPRESS"] as const;
-
-export const PRODUCT_STATUSES = ["DRAFT", "PUBLISHED", "ARCHIVED"] as const;
-
 export const PRODUCT_SORTS = [
   "featured",
   "newest",
@@ -51,10 +46,6 @@ export const PRODUCT_SORTS = [
   "rating",
 ] as const;
 export type ProductSort = (typeof PRODUCT_SORTS)[number];
-
-export const COUPON_TYPES = ["PERCENT", "FIXED"] as const;
-
-export const BANNER_PLACEMENTS = ["HERO", "SIDE", "STRIP"] as const;
 
 // Order/status badges use four semantic tones only: warning (awaiting action),
 // brand tint (in progress), solid brand (completed), destructive (failed /

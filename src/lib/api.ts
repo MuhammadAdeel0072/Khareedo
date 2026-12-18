@@ -118,6 +118,15 @@ const TRANSIENT_MESSAGE_FRAGMENTS = [
   "server has closed the connection",
 ];
 
+/** Clamp a list page to a finite positive integer (B14): `?page=Infinity`
+ *  passes through `Number(...) || 1` (Infinity is truthy) and the old
+ *  `Math.max(1, ...)` clamps, so Prisma received `skip: Infinity` and
+ *  threw a 500. Non-finite input (Infinity, -Infinity, NaN) is page 1. */
+export function clampPage(page: unknown): number {
+  const n = typeof page === "number" ? page : Number(page);
+  return Number.isFinite(n) ? Math.max(1, Math.floor(n)) : 1;
+}
+
 export function isTransientDbError(error: unknown): boolean {
   const code = getPrismaErrorCode(error);
   if (code !== null) return TRANSIENT_PRISMA_CODES.has(code);
@@ -248,6 +257,10 @@ export async function handleRoute(
     }
     if (e instanceof AuthError) return jsonError(e.message, e.status);
     captureError(e, { operation: "api-route", requestId: await resolveRequestId(request) });
+    // B9: a transient DB/infrastructure failure is retryable, so it gets
+    // 503 + Retry-After (the codebase's established contract) instead of
+    // a terminal-looking 500.
+    if (isTransientDbError(e)) return transientDbErrorResponse();
     return jsonError("Something went wrong. Please try again.", 500);
   }
 }

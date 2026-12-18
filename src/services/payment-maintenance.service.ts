@@ -248,55 +248,71 @@ export function createPaymentMaintenanceRunner(injectedDatabase?: PaymentDatabas
           };
         }
 
-        // Inspect ALL attempts. Never mistake one successful lookup
-        // for financial finality of the entire closed order.
-        const attempts = await database.payment.findMany({
-          where: {
-            orderId,
-            order: {
-              paymentFlowVersion: 1,
-              paymentMethod: "ONLINE",
-              status: "CANCELLED",
-              paymentStatus: "PENDING",
-              checkoutClosedAt: { not: null },
-              acceptedPaymentId: null,
-              paymentReviewStatus: "REQUIRED",
-            },
+        // Inspect ALL attempts, paginated in pages of 10 ordered by
+        // attemptNumber. The old take:11 + TOO_MANY_ATTEMPTS guard made a
+        // closed order with 11+ attempts permanently uninvestigable (B7);
+        // pagination investigates every attempt instead.
+        const attemptWhere = {
+          orderId,
+          order: {
+            paymentFlowVersion: 1,
+            paymentMethod: "ONLINE",
+            status: "CANCELLED",
+            paymentStatus: "PENDING",
+            checkoutClosedAt: { not: null },
+            acceptedPaymentId: null,
+            paymentReviewStatus: "REQUIRED",
           },
-          orderBy: [{ attemptNumber: "asc" }, { id: "asc" }],
-          take: 11,
-          select: {
-            attemptNumber: true,
-            provider: true,
-            status: true,
-            reconcileStatus: true,
-            trackerToken: true,
-            providerEnvironment: true,
-            merchantAccountRef: true,
-            creationStartedAt: true,
-            attemptState: true,
-            reference: true,
-            retryRequestKey: true,
-            capturedAmountMinor: true,
-            refundedAmountMinor: true,
-            paidVerifiedAt: true,
-          },
-        });
+        };
+        const attemptSelect = {
+          attemptNumber: true,
+          provider: true,
+          status: true,
+          reconcileStatus: true,
+          trackerToken: true,
+          providerEnvironment: true,
+          merchantAccountRef: true,
+          creationStartedAt: true,
+          attemptState: true,
+          reference: true,
+          retryRequestKey: true,
+          capturedAmountMinor: true,
+          refundedAmountMinor: true,
+          paidVerifiedAt: true,
+        };
+        const attempts: Array<{
+          attemptNumber: number | null;
+          provider: string;
+          status: string;
+          reconcileStatus: string | null;
+          trackerToken: string | null;
+          providerEnvironment: string | null;
+          merchantAccountRef: string | null;
+          creationStartedAt: Date | null;
+          attemptState: string | null;
+          reference: string | null;
+          retryRequestKey: string | null;
+          capturedAmountMinor: bigint | null;
+          refundedAmountMinor: bigint | null;
+          paidVerifiedAt: Date | null;
+        }> = [];
+        for (let page = 0; ; page++) {
+          const chunk = await database.payment.findMany({
+            where: attemptWhere,
+            orderBy: [{ attemptNumber: "asc" }, { id: "asc" }],
+            take: 10,
+            skip: page * 10,
+            select: attemptSelect,
+          });
+          attempts.push(...chunk);
+          if (chunk.length < 10) break;
+        }
 
         if (attempts.length === 0) {
           return {
             action, orderId,
             outcome: "skipped",
             code: "NOT_ELIGIBLE",
-          };
-        }
-        // Refuse partial investigation when the attempt count
-        // exceeds the bounded limit.
-        if (attempts.length > 10) {
-          return {
-            action, orderId,
-            outcome: "blocked",
-            code: "TOO_MANY_ATTEMPTS",
           };
         }
 
@@ -445,7 +461,15 @@ export function createPaymentMaintenanceRunner(injectedDatabase?: PaymentDatabas
       if (action === "verify_order_payment") {
         const orderId = target?.orderId ?? "";
         if (!localId.safeParse(orderId).success) return { action, orderId: "", outcome: "blocked", code: "ORDER_NOT_FOUND" };
+        // B7: verify the latest attempt WITH a tracker — the latest attempt
+        // overall may be a never-started READY attempt, while an earlier
+        // attempt holds the tracker that actually needs verifying. Fall
+        // back to the latest attempt overall when none has a tracker.
         const payment = await database.payment.findFirst({
+          where: { orderId, provider: "SAFEPAY", attemptNumber: { not: null }, trackerToken: { not: null } },
+          orderBy: { attemptNumber: "desc" },
+          select: { id: true },
+        }) ?? await database.payment.findFirst({
           where: { orderId, provider: "SAFEPAY", attemptNumber: { not: null } },
           orderBy: { attemptNumber: "desc" },
           select: { id: true },
@@ -476,7 +500,9 @@ export function createPaymentMaintenanceRunner(injectedDatabase?: PaymentDatabas
           outcomes.push({ paymentId: payment.id, outcome: outcome.kind, ...("code" in outcome ? { code: outcome.code } : {}) });
         }
         alertOnProviderFetchFailures(outcomes, "verify-expiring-payments");
-        return { action, batch, considered: due.length, outcomes };
+        // B15: count only rows actually passed to verifyPaymentNow —
+        // non-SAFEPAY / tracker-less rows are skipped, not considered.
+        return { action, batch, considered: outcomes.length, outcomes };
       }
 
       // reconcile_due_payments: bounded sweep of due managed attempts through the same
@@ -489,7 +515,9 @@ export function createPaymentMaintenanceRunner(injectedDatabase?: PaymentDatabas
         outcomes.push({ paymentId: payment.id, outcome: outcome.kind, ...("code" in outcome ? { code: outcome.code } : {}) });
       }
       alertOnProviderFetchFailures(outcomes, "reconcile-due-payments");
-      return { action, batch, considered: due.length, outcomes };
+      // B15: count only rows actually passed to verifyPaymentNow —
+      // non-SAFEPAY / tracker-less rows are skipped, not considered.
+      return { action, batch, considered: outcomes.length, outcomes };
     },
   };
 }

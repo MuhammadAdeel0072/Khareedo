@@ -109,7 +109,8 @@ export default async function AdminReportsPage() {
             {summary.topProducts.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">No sales data yet.</p>
             ) : (
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[480px] text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
                     <th className="pb-2 font-semibold">#</th>
@@ -129,6 +130,7 @@ export default async function AdminReportsPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -142,7 +144,8 @@ export default async function AdminReportsPage() {
             {lowStock.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">All products are well stocked ✓</p>
             ) : (
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[480px] text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
                     <th className="pb-2 font-semibold">Product</th>
@@ -162,6 +165,7 @@ export default async function AdminReportsPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </CardContent>
         </Card>

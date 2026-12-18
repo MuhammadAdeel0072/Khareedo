@@ -1,6 +1,7 @@
 // Users service — registration, profile, addresses (FR-02, FR-05, FR-06).
 import { Prisma } from "../../generated/postgres-client";
 import { db } from "@/lib/db";
+import { clampPage } from "@/lib/api";
 import bcrypt from "bcryptjs";
 import { registerSchema, profileSchema, addressSchema, fieldErrors } from "@/lib/validation";
 import { rateLimit } from "@/lib/rate-limit";
@@ -92,7 +93,8 @@ export async function adminListCustomerSummaries(input: { page?: number; perPage
   perPage: number;
   pages: number;
 }> {
-  const page = Math.max(1, Math.floor(input.page ?? 1) || 1);
+  // B14: clampPage also rejects non-finite pages (?page=Infinity).
+  const page = clampPage(input.page ?? 1);
   // Cap 1000, not 100: the customers export pulls the whole list through
   // this function (getCustomersExportData, limit 1000), and a 100-row cap
   // would silently truncate the export.
@@ -117,22 +119,44 @@ export async function adminListCustomerSummaries(input: { page?: number; perPage
 
   if (customers.length === 0) return { items: [], total, page, perPage, pages: Math.ceil(total / perPage) };
 
-  const orderTotals = await db.order.groupBy({
-    by: ["userId"],
-    where: {
-      userId: { in: customers.map((customer) => customer.id) },
-      status: { not: "CANCELLED" },
-    },
-    _count: { _all: true },
-    _sum: { total: true },
-  });
+  // B2 (D18 rule): totalSpent counts PAID revenue only. The "Orders"
+  // count is presented as a plain order count in the admin UI and the
+  // customers export, so it keeps counting all non-cancelled orders in a
+  // separate aggregate; only the money sum is restricted to PAID.
+  const [orderTotals, paidTotals] = await Promise.all([
+    db.order.groupBy({
+      by: ["userId"],
+      where: {
+        userId: { in: customers.map((customer) => customer.id) },
+        status: { not: "CANCELLED" },
+      },
+      _count: { _all: true },
+      _sum: { total: true },
+    }),
+    db.order.groupBy({
+      by: ["userId"],
+      where: {
+        userId: { in: customers.map((customer) => customer.id) },
+        status: { not: "CANCELLED" },
+        paymentStatus: "PAID",
+      },
+      _sum: { total: true },
+    }),
+  ]);
   const totalsByUser = new Map<string, { orders: number; totalSpent: number }>();
   for (const row of orderTotals) {
     if (row.userId) {
       totalsByUser.set(row.userId, {
         orders: row._count._all,
-        totalSpent: row._sum.total ?? 0,
+        totalSpent: 0,
       });
+    }
+  }
+  for (const row of paidTotals) {
+    if (row.userId) {
+      const entry = totalsByUser.get(row.userId) ?? { orders: 0, totalSpent: 0 };
+      entry.totalSpent = row._sum.total ?? 0;
+      totalsByUser.set(row.userId, entry);
     }
   }
 
@@ -186,7 +210,7 @@ export async function adminGetCustomerById(id: string) {
     },
   });
   if (!customer) return null;
-  const [orders, totals] = await Promise.all([
+  const [orders, totals, paidTotals] = await Promise.all([
     db.order.findMany({
       where: { userId: id },
       orderBy: { createdAt: "desc" },
@@ -207,11 +231,17 @@ export async function adminGetCustomerById(id: string) {
       _count: { _all: true },
       _sum: { total: true },
     }),
+    // B2 (D18 rule): totalSpent counts PAID revenue only; the order count
+    // above keeps counting all non-cancelled orders (plain "Orders" label).
+    db.order.aggregate({
+      where: { userId: id, status: { not: "CANCELLED" }, paymentStatus: "PAID" },
+      _sum: { total: true },
+    }),
   ]);
   return {
     ...customer,
     orderCount: totals._count._all,
-    totalSpent: totals._sum.total ?? 0,
+    totalSpent: paidTotals._sum.total ?? 0,
     orders: orders.map((o) => ({
       id: o.id,
       reference: o.reference,
@@ -291,6 +321,22 @@ export async function updateAddress(userId: string, addressId: string, input: un
   if (!existing) return { ok: false as const, notFound: true as const };
   const data = parsed.data;
   return db.$transaction(async (tx) => {
+    // B13: unsetting the only default address would break the
+    // exactly-one-default invariant (createAddress forces the first
+    // address default; deleteAddress promotes another). Refuse, in the
+    // same { errors } shape the route maps to 422. Checked inside the
+    // transaction so the count and the write cannot race.
+    if (!data.isDefault && existing.isDefault) {
+      const otherDefault = await tx.address.count({
+        where: { userId, id: { not: addressId }, isDefault: true },
+      });
+      if (otherDefault === 0) {
+        return {
+          ok: false as const,
+          errors: { _: "This is your only default address. Set another address as default first." },
+        };
+      }
+    }
     // Ownership check-then-act was not atomic (Phase 3, chunk 12
     // follow-up B): the pre-check above can pass and the row still be
     // deleted or transferred before this write. The write itself is

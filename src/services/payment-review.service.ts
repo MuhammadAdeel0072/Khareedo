@@ -248,6 +248,14 @@ export function createPaymentReviewService(
               if (captureEvidence.length === 0) {
                 return { ok: false, code: "CAPTURE_EVIDENCE_REQUIRED" } as const;
               }
+              // B5: the module's rule is that the provider outcome must be
+              // verified by post-closure investigation evidence before
+              // resolution — the NOT_CAPTURED branch already enforces it.
+              // A stale/pre-closure capture observation alone must not
+              // consume the holds and mark a payment PAID.
+              if (reconciliationEvidence.length === 0) {
+                return { ok: false, code: "INVESTIGATION_REQUIRED" } as const;
+              }
               const capturedIds = new Set(
                 captureEvidence.map((e) => e.paymentId)
               );

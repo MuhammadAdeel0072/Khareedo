@@ -17,6 +17,7 @@ import {
   isTrustedProxyConfigured,
   isTrustedProxyIp,
   parseTrustedProxyEntries,
+  requireTrustedProxyInProduction,
   trustedProxyIps,
   warnTrustedProxyStartup,
 } from "@/lib/trusted-proxy";
@@ -202,6 +203,49 @@ describe("warnTrustedProxyStartup", () => {
     process.env.TRUSTED_PROXY_IPS = "10.0.0.1";
     warnTrustedProxyStartup();
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("requireTrustedProxyInProduction (V-02)", () => {
+  afterEach(() => {
+    delete process.env.TRUSTED_PROXY_IPS;
+    delete process.env.KHAREEDO_ALLOW_UNSET_TRUSTED_PROXY_IPS;
+    delete process.env.NEXT_PHASE;
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("throws in production when TRUSTED_PROXY_IPS is unset", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    delete process.env.TRUSTED_PROXY_IPS;
+    expect(() => requireTrustedProxyInProduction()).toThrow(/TRUSTED_PROXY_IPS/);
+    expect(() => requireTrustedProxyInProduction()).toThrow(/KHAREEDO_ALLOW_UNSET_TRUSTED_PROXY_IPS/);
+  });
+
+  it("does not throw when a trusted proxy is configured", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    process.env.TRUSTED_PROXY_IPS = "10.0.0.1";
+    expect(() => requireTrustedProxyInProduction()).not.toThrow();
+  });
+
+  it("does not throw outside production when unset", () => {
+    vi.stubEnv("NODE_ENV", "test");
+    delete process.env.TRUSTED_PROXY_IPS;
+    expect(() => requireTrustedProxyInProduction()).not.toThrow();
+  });
+
+  it("does not throw in production when the localhost-preview escape hatch is set", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    delete process.env.TRUSTED_PROXY_IPS;
+    process.env.KHAREEDO_ALLOW_UNSET_TRUSTED_PROXY_IPS = "1";
+    expect(() => requireTrustedProxyInProduction()).not.toThrow();
+  });
+
+  it("does not throw during next build, even in production with no proxy", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    process.env.NEXT_PHASE = "phase-production-build";
+    delete process.env.TRUSTED_PROXY_IPS;
+    expect(() => requireTrustedProxyInProduction()).not.toThrow();
   });
 });
 

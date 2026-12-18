@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "../../generated/postgres-client";
 import type { SafepayProvider } from "@/lib/safepay/provider";
+import { isTransientDbError } from "@/lib/api";
 import { localId } from "@/lib/safepay/contracts";
 
 // Refund service for the documented Safepay Classic Express Checkout refund endpoint.
@@ -208,10 +209,18 @@ export function createPaymentRefundService(
             // retryable — it must not masquerade as INVALID_INPUT (404).
             return { kind: "rejected", code: "TRANSIENT" };
           }
+          // B4: any other infrastructure failure (e.g. P1001 — can't reach
+          // the DB) is transient too; reporting it as NOT_REFUNDABLE (409)
+          // would discourage the retry that would succeed.
+          if (isTransientDbError(error)) {
+            return { kind: "rejected", code: "TRANSIENT" };
+          }
           return { kind: "rejected", code: "NOT_REFUNDABLE" };
         }
       }
-      if (!createdRefundId) return { kind: "rejected", code: "NOT_REFUNDABLE" };
+      // B4: exhausted conflict retries without ever creating the row is a
+      // transient failure, not a "not refundable" business decision.
+      if (!createdRefundId) return { kind: "rejected", code: "TRANSIENT" };
       // The synchronous submission runs OUTSIDE the creation retry loop: a provider crash
       // after the row was claimed must surface as an uncertain submission on a durable
       // SUBMITTING row, never as a fabricated rejection of an existing ledger record.
@@ -283,10 +292,17 @@ export function createPaymentRefundService(
               return { kind: "existing", refundId: existing.id, status: existing.status };
             }
           }
+          // B4: infrastructure failures are transient (503), not
+          // NOT_REFUNDABLE (409) — same rule as requestRefund above.
+          if (isTransientDbError(error)) {
+            return { kind: "rejected", code: "TRANSIENT" };
+          }
           return { kind: "rejected", code: "NOT_REFUNDABLE" };
         }
       }
-      return { kind: "rejected", code: "NOT_REFUNDABLE" };
+      // B4: exhausted conflict retries without parking the row is a
+      // transient failure, not a "not refundable" business decision.
+      return { kind: "rejected", code: "TRANSIENT" };
     },
 
     /**
