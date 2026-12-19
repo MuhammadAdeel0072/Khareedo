@@ -7,7 +7,7 @@
 // single-order targeted payment re-check for diagnostics.
 import { z } from "zod";
 import { timingSafeEqual } from "node:crypto";
-import { requireAdminMfaVerified, AuthError } from "@/lib/auth-guard";
+import { requireAdmin, AuthError } from "@/lib/auth-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import { parseBody, jsonOk, handleRoute } from "@/lib/api";
 import {
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   // becomes a JSON 500 instead of Next.js's default HTML 500 page.
   return handleRoute(async () => {
   try {
-    const user = await requireAdminMfaVerified();
+    const user = await requireAdmin();
     const limit = rateLimit(`payments-maintenance:${user.id}`, 10, 60_000);
     if (!limit.ok) {
       return Response.json({ ok: false, code: "RATE_LIMITED", error: `Too many maintenance calls. Retry in ${limit.retryAfterSec}s.` },

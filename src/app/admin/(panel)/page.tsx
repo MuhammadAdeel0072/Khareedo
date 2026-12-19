@@ -56,11 +56,13 @@ const StatusDonut = NextDynamic(
 );
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ProductImage } from "@/components/products/product-image";
+import { requireAdminPage } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Admin Dashboard" };
 
 export default async function AdminDashboardPage() {
+  await requireAdminPage();
   const [stats, statusCounts, revenueByDay, recentOrders, topProducts, lowStock, newCustomers, pendingOrders, failedEmails, reviewRequired, drift, worker, outboxWorker] =
     await Promise.all([
       getDashboardStats(),

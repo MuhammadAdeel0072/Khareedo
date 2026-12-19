@@ -18,12 +18,14 @@ import { buildWhatsAppUrl } from "@/lib/whatsapp-messages";
 export function LoginForm({
   googleEnabled,
   whatsappNumber,
+  siteOrigin,
 }: {
   googleEnabled: boolean;
   whatsappNumber: string;
+  siteOrigin?: string;
 }) {
   const params = useSearchParams();
-  const callbackUrl = safeCallbackUrl(params.get("callbackUrl"));
+  const callbackUrl = safeCallbackUrl(params.get("callbackUrl"), "/account", siteOrigin);
   const checkoutRequired = params.get("reason") === "checkout";
   const providerError = params.get("error");
   const [email, setEmail] = useState("");
@@ -148,6 +150,7 @@ export function LoginForm({
                 setError(message);
                 setLoading(false);
               }}
+              onRestore={() => setLoading(false)}
             />
           </div>
         )}

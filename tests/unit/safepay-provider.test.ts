@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { loadSafepayConfig } from "@/lib/safepay/config";
+import { isSafepaySandboxSessionConfigured, loadSafepayConfig } from "@/lib/safepay/config";
 import { checkoutRequestSchema, wholePkrToMinor } from "@/lib/safepay/contracts";
 import { AuthenticationToken, createSafepayProvider, type HttpTransport } from "@/lib/safepay/provider";
 import { prepareHostedRedirect, signReturnState, verifyReturnState } from "@/lib/safepay/redirect";
@@ -41,10 +41,24 @@ describe("server-only Safepay configuration", () => {
     expect(JSON.stringify(sandbox)).not.toContain(env.SAFEPAY_MERCHANT_API_KEY);
     expect(JSON.stringify(sandbox)).not.toContain(env.SAFEPAY_RETURN_STATE_SECRET);
   });
-  it.each(Object.keys(env))("rejects missing %s without echoing values", (key) => {
+  it.each(Object.keys(env).filter((key) => key !== "SAFEPAY_MERCHANT_ACCOUNT_REF"))("rejects missing %s without echoing values", (key) => {
     expect(() => loadSafepayConfig({ ...env, [key]: undefined })).toThrow("configuration is incomplete or invalid");
   });
+  // The merchant account ref is our own label, not a Safepay credential: leaving it out
+  // must not block payments, and it must never travel to Safepay.
+  it.each([undefined, ""])("uses the fixed default label when the account ref is %j", async (value) => {
+    const unlabelled = loadSafepayConfig({ ...env, SAFEPAY_MERCHANT_ACCOUNT_REF: value });
+    expect(unlabelled.merchantAccountRef).toBe("khareedo-sandbox");
+    const http = vi.fn<HttpTransport>(async () => response(tracker()));
+    await createSafepayProvider(unlabelled, http).createTracker(input);
+    expect(Object.keys(JSON.parse(http.mock.calls[0][1].body as string)).sort())
+      .toEqual(["amount", "currency", "entry_mode", "intent", "merchant_api_key", "mode"]);
+  });
+  it("keeps an explicit account ref, so payments recorded under it stay verifiable", () => {
+    expect(config().merchantAccountRef).toBe("synthetic-merchant");
+  });
   it.each([
+    { SAFEPAY_MERCHANT_ACCOUNT_REF: "has spaces" }, { SAFEPAY_MERCHANT_ACCOUNT_REF: "x".repeat(129) },
     { SAFEPAY_ENVIRONMENT: "development" }, { SAFEPAY_ENTRY_MODE: "" },
     { SAFEPAY_SECRET_KEY: "secret\r\nInjected: header" },
     { SAFEPAY_SITE_ORIGIN: "https://user:password@shop.example.invalid" },
@@ -73,6 +87,26 @@ describe("request-scoped site origin override", () => {
     expect(() => loadSafepayConfig(noOrigin, "http://evil.example.invalid")).toThrow();
     expect(() => loadSafepayConfig(noOrigin, "https://shop.example.invalid/path")).toThrow();
     expect(() => loadSafepayConfig(noOrigin)).toThrow();
+  });
+});
+
+describe("online payment availability at checkout", () => {
+  const unpinned = { ...env, SAFEPAY_SITE_ORIGIN: undefined };
+  it("is offered on localhost and HTTPS without a pinned origin, but not on plain-HTTP LAN addresses", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(isSafepaySandboxSessionConfigured(unpinned, "http://localhost:3000")).toBe(true);
+    expect(isSafepaySandboxSessionConfigured(unpinned, "https://shop.example.invalid")).toBe(true);
+    expect(isSafepaySandboxSessionConfigured(unpinned, "http://192.168.1.10:3000")).toBe(false);
+    expect(isSafepaySandboxSessionConfigured({ ...unpinned, SAFEPAY_ENVIRONMENT: "production" }, "https://shop.example.invalid")).toBe(false);
+    warn.mockRestore();
+  });
+  it("logs the name of an empty variable once, without any value", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (let i = 0; i < 2; i++) {
+      expect(isSafepaySandboxSessionConfigured({ ...unpinned, SAFEPAY_SECRET_KEY: "" }, "http://localhost:3000")).toBe(false);
+    }
+    expect(warn.mock.calls).toEqual([["[Safepay] Online payment is hidden: SAFEPAY_SECRET_KEY is missing or invalid."]]);
+    warn.mockRestore();
   });
 });
 

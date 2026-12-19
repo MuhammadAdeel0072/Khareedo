@@ -3,6 +3,7 @@
 // the query string, so refresh / Back / Forward stay consistent.
 import { adminListInventory, getInventoryReservationDrift } from "@/services/inventory.service";
 import { InventoryManager, type InventoryFilter } from "@/components/admin/inventory-manager";
+import { requireAdminPage } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Inventory · Admin" };
@@ -14,6 +15,7 @@ export default async function AdminInventoryPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdminPage();
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim() : "";
   const rawFilter = typeof params.filter === "string" ? params.filter : "all";

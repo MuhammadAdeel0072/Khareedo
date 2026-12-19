@@ -5,7 +5,7 @@
 // gate (SAFEPAY_REFUNDS_SANDBOX_ONLY) that no request input can widen.
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireAdminMfaVerified, AuthError } from "@/lib/auth-guard";
+import { requireAdmin, AuthError } from "@/lib/auth-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import { jsonOk, handleRoute, readBoundedBodyText } from "@/lib/api";
 import { loadSafepayConfig, SafepayConfigurationError } from "@/lib/safepay/config";
@@ -72,7 +72,7 @@ export async function POST(request: Request) {
   // HTML 500 page. The inner AuthError handling is unchanged.
   return handleRoute(async () => {
   try {
-    const user = await requireAdminMfaVerified();
+    const user = await requireAdmin();
     const limit = rateLimit(`payments-refunds-initiate:${user.id}`, 10, 60_000);
     if (!limit.ok) {
       return Response.json({ ok: false, code: "RATE_LIMITED",
@@ -163,7 +163,7 @@ export async function GET(request: Request) {
   // Stage 3 audit, L-2: same handleRoute wrap as POST (JSON error, not HTML; B9: 503 for transient DB failures).
   return handleRoute(async () => {
   try {
-    const user = await requireAdminMfaVerified();
+    const user = await requireAdmin();
     const limit = rateLimit(`payments-refunds-list:${user.id}`, 30, 60_000);
     if (!limit.ok) {
       return Response.json({ ok: false, code: "RATE_LIMITED",

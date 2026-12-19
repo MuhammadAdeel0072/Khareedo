@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,7 +14,6 @@ export function VerifyEmailClient({
   token: string;
   callbackUrl: string;
 }) {
-  const router = useRouter();
   const started = useRef(false);
   const [status, setStatus] = useState<"verifying" | "failed">(
     token ? "verifying" : "failed"
@@ -35,7 +33,9 @@ export function VerifyEmailClient({
     })
       .then((result) => {
         if (result?.ok) {
-          router.push(safeCallbackUrl(callbackUrl));
+          // Full page load: a client-side navigation would keep the signed-out
+          // header and cart count that were rendered before this sign-in.
+          window.location.assign(safeCallbackUrl(callbackUrl));
           return;
         }
         setStatus("failed");

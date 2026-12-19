@@ -129,8 +129,7 @@ password reset could not kill it (the re-encoded `iat` landed after
 dependency) that preserves the original `iat`/`exp` when re-encoding an
 existing token and stamps fresh values only at sign-in. A session can
 therefore never be extended past its original expiry, and the invalidation
-check above holds for refreshed tokens too. The same preserved `iat` is
-what the admin MFA guard compares `lastVerifiedAt` against.
+check above holds for refreshed tokens too.
 
 **`passwordChangedAt` is stamped after the password hash (PR-25, E-2).**
 The timestamp used to be captured before `bcrypt.hash` ran, so a session
@@ -233,7 +232,7 @@ corresponding opt-out (`EMAIL_OUTBOX_WORKER=off` for the email worker,
 `PAYMENT_MAINTENANCE_WORKER=off` for the payment worker) and use an
 external scheduler to invoke delivery instead: call
 `POST /api/admin/email-outbox/deliver` for outbox emails (admin
-MFA-verified session required; same delivery as the worker, safe to call
+session required; same delivery as the worker, safe to call
 concurrently with it) and `POST /api/admin/payments/maintenance` for
 payment maintenance. If the email worker is disabled and no scheduler is
 configured, enqueued reset emails simply wait in the outbox — they are not

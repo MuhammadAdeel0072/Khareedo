@@ -41,7 +41,6 @@ function dbAdmin(overrides: Record<string, unknown> = {}) {
     name: "Admin",
     role: "ADMIN",
     passwordChangedAt: null,
-    adminMfa: null,
     ...overrides,
   };
 }

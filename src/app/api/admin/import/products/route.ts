@@ -1,7 +1,7 @@
 // Admin: bulk product import from an Excel (.xlsx) file (FR-39 companion).
 // POST /api/admin/import/products  — multipart/form-data, field "file".
 import ExcelJS from "exceljs";
-import { requireAdminMfaVerified } from "@/lib/auth-guard";
+import { requireAdmin } from "@/lib/auth-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import { jsonError, jsonOk, handleRoute } from "@/lib/api";
 import {
@@ -21,7 +21,7 @@ const MAX_FILE_BYTES = 2 * 1024 * 1024; // 2 MB
 
 export async function POST(request: Request) {
   return handleRoute(async () => {
-    const admin = await requireAdminMfaVerified();
+    const admin = await requireAdmin();
 
     // A bulk import parses a spreadsheet and creates products: 5/min per
     // admin (Phase 2, area A). Keyed on the admin id (see upload route).

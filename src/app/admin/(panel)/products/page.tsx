@@ -1,6 +1,7 @@
 // Admin products list (FR-39) — table rendered client-side with inline Add/Edit dialog.
 import { adminListProducts } from "@/services/products.service";
 import { ProductsManager } from "@/components/admin/products-manager";
+import { requireAdminPage } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Products · Admin" };
@@ -10,6 +11,7 @@ export default async function AdminProductsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdminPage();
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q : undefined;
   const status = typeof params.status === "string" && params.status ? params.status : undefined;

@@ -9,12 +9,8 @@ API or page.
 | Action | When |
 |---|---|
 | `admin.auth.login` | An administrator signs in (credentials, email-verification, or Google). Recorded by the NextAuth `signIn` event. No IP/user-agent is available there — only the admin id, action, and target. |
-| `admin.mfa.enrollment_started` | An admin starts (or restarts) first-time MFA enrollment. |
-| `admin.mfa.activated` | First-time MFA activation succeeds (inside the activation transaction). |
-| `admin.mfa.replacement_started` | An admin starts an authenticator replacement (password + current code verified first). |
-| `admin.mfa.replacement_activated` | A replacement activation succeeds (inside the swap transaction). |
-| `admin.mfa.disabled` | MFA is disabled (password + code verified first). |
-| `admin.mfa.recovery_codes_regenerated` | Recovery codes are regenerated (inside the rotation transaction). |
+| `admin.account.created` / `.password_reset` | `scripts/admin-account.mjs` created an administrator or set a new password (inside the same transaction; no admin id, because the actor is the person at the terminal). |
+| `admin.mfa.*` | Historic only: admin MFA was removed in December 2026. Old records stay readable. |
 | `admin.product.created` / `.updated` / `.archived` | Product mutations. |
 | `admin.category.created` / `.updated` / `.deleted` | Category mutations. |
 | `admin.inventory.updated` | Inventory quantity change. |
@@ -35,7 +31,7 @@ API or page.
 - `adminUserId` — the admin who performed the action. Nullable with
   `ON DELETE SET NULL`, so deleting an admin account does not erase history.
 - `action` — stable namespaced string (see table above).
-- `targetType` — resource type (`Order`, `Product`, `AdminMfa`, …).
+- `targetType` — resource type (`Order`, `Product`, `User`, …).
 - `targetId` — resource id, null when the action has no single target.
 - `requestId` — request correlation id (from the performance context).
 - `ipAddress` — client IP from `clientIp()` (first `X-Forwarded-For`
@@ -70,16 +66,14 @@ never reach the audit table through this service.
 Two write paths, chosen per hook:
 
 - **Transactional** (`recordAdminAudit(..., tx)`): used where the business
-  action already runs in a transaction — MFA activation, MFA recovery-code
-  regeneration, and order status changes. The audit row is written inside
+  action already runs in a transaction, such as order status changes. The audit row is written inside
   the same transaction, so the business action and its record succeed or
   fail together. A failed action never produces a success record, and a
   failed audit write rolls the business action back.
 - **Best-effort after success** (`recordAdminAuditBestEffort`): used for
   mutations with no transaction to join (products, categories, inventory,
   settings, banners, coupons, promotions, refunds, maintenance, export,
-  upload, import, MFA enrollment/replacement-start/disablement, admin
-  login). The record is written only after the business operation has
+  upload, import, admin login). The record is written only after the business operation has
   succeeded. A failed audit write must never fail an already-successful
   business operation, but it is never silent either: the failure is
   surfaced through error monitoring (`captureError`, operation
@@ -88,10 +82,10 @@ Two write paths, chosen per hook:
 
 ## Viewer
 
-- Page: `/admin/audit-log` (inside the MFA-enforced admin panel; sidebar
+- Page: `/admin/audit-log` (inside the admin panel; sidebar
   link "Audit log"). Filter by action and resource type, paginated
   (25 per page). Read-only.
-- API: `GET /api/admin/audit-log` (MFA-verified admin only). Query params:
+- API: `GET /api/admin/audit-log` (admin only). Query params:
   `adminUserId`, `action`, `targetType`, `targetId`, `from`, `to`, `page`,
   `perPage` (max 100). Returns `{ entries, total, page, perPage }`.
 

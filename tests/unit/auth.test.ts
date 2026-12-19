@@ -18,6 +18,11 @@ describe("safe authentication callback URLs", () => {
   it("rejects external and protocol-relative redirect targets", () => {
     expect(safeCallbackUrl("https://attacker.example/")).toBe("/account");
     expect(safeCallbackUrl("//attacker.example/")).toBe("/account");
+    // These normalise to a path starting with "//", which a browser would
+    // follow to another host.
+    for (const value of ["/.//attacker.example", "/x/..//attacker.example", "http://localhost:3000//attacker.example"]) {
+      expect(safeCallbackUrl(value, "/account", "http://localhost:3000")).toBe("/account");
+    }
   });
 });
 

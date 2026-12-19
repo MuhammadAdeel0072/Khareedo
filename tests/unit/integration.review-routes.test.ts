@@ -20,24 +20,14 @@ vi.mock("@/lib/auth-guard", () => {
       this.status = status;
     }
   }
-  class TestMfaError extends Error {
-    code: string;
-    status: number;
-    constructor(code: string, message: string, status = 403) {
-      super(message);
-      this.code = code;
-      this.status = status;
-    }
-  }
   return {
     AuthError: TestAuthError,
-    MfaRequiredError: TestMfaError,
     getSessionUser: async () => (sessionUser.id ? { id: sessionUser.id } : null),
     requireUser: async () => {
       if (!sessionUser.id) throw new TestAuthError("Please sign in to continue", 401);
       return { id: sessionUser.id };
     },
-    requireAdminMfaVerified: async () => {
+    requireAdmin: async () => {
       if (!adminUser.id) throw new TestAuthError("Please sign in to continue", 401);
       return { id: adminUser.id };
     },

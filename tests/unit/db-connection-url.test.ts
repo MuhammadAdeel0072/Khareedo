@@ -107,6 +107,18 @@ describe("postgresConnectionUrl (src/lib/db.ts)", () => {
     expect(url.searchParams.get("options")).toBe("-c statement_timeout=5000");
   });
 
+  it("never falls back to or uses the SQLite DATABASE_URL", async () => {
+    vi.stubEnv("DATABASE_URL", "file:./dev.db");
+    vi.stubEnv("SUPABASE_DB_CA_CERT", caPath);
+    vi.stubEnv("SUPABASE_POSTGRES_URL", POOLER_URL);
+    const { postgresConnectionUrl } = await import("@/lib/db");
+    expect(new URL(postgresConnectionUrl()).hostname).toBe("aws-1-eu-central-1.pooler.supabase.com");
+    vi.stubEnv("SUPABASE_POSTGRES_URL", "");
+    expect(() => postgresConnectionUrl()).toThrow(/SUPABASE_POSTGRES_URL is required/);
+    vi.stubEnv("SUPABASE_POSTGRES_URL", "file:./dev.db");
+    expect(() => postgresConnectionUrl()).toThrow(/must be a PostgreSQL connection URL/);
+  });
+
   it("requires SUPABASE_POSTGRES_URL", async () => {
     vi.stubEnv("SUPABASE_POSTGRES_URL", "");
     vi.stubEnv("SUPABASE_DB_CA_CERT", "");

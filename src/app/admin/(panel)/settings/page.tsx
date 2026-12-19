@@ -1,11 +1,13 @@
 // Admin settings page (FR-44, FR-51).
 import { getSettings } from "@/services/settings.service";
 import { SettingsForm } from "@/components/admin/settings-form";
+import { requireAdminPage } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Settings · Admin" };
 
 export default async function AdminSettingsPage() {
+  await requireAdminPage();
   const s = await getSettings();
 
   return (

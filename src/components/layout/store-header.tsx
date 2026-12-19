@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ChevronDown } from "lucide-react";
 import { getCartCount } from "@/services/cart.service";
-import { getRequestSession } from "@/lib/auth-guard";
+import { getSessionUser } from "@/lib/auth-guard";
 import { formatPKR } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import {
@@ -30,7 +30,7 @@ import {
 export async function StoreHeader({ settings }: { settings: StoreSettings }) {
   const requestId = getPerformanceRequestId();
   return withPerformanceTiming("page.store-header", async () => {
-    const [categories, session, cartCount] = await Promise.all([
+    const [categories, user, cartCount] = await Promise.all([
       withPerformanceMeasurement(
         "homepage.header.categories",
         getCategoryTree,
@@ -38,7 +38,7 @@ export async function StoreHeader({ settings }: { settings: StoreSettings }) {
       ),
       withPerformanceMeasurement(
         "homepage.header.session",
-        getRequestSession,
+        getSessionUser,
         requestId
       ),
       withPerformanceMeasurement(
@@ -71,9 +71,9 @@ export async function StoreHeader({ settings }: { settings: StoreSettings }) {
             </div>
             <div className="ml-auto flex items-center gap-1 md:gap-2">
               <UserMenu
-                name={session?.user?.name}
-                email={session?.user?.email}
-                role={session?.user?.role}
+                name={user?.name}
+                email={user?.email}
+                role={user?.role}
               />
               <Link
                 href="/account/wishlist"

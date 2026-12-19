@@ -13,6 +13,7 @@ import {
   AdminOrderRefundsPanel,
   type AdminRefundRow,
 } from "@/components/admin/admin-order-refunds";
+import { requireAdminPage } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Order Details · Admin" };
@@ -22,6 +23,7 @@ export default async function AdminOrderPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireAdminPage();
   const { id } = await params;
   const order = await adminGetOrderById(id);
   if (!order) notFound();

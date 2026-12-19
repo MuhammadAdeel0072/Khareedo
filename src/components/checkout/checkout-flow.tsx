@@ -441,6 +441,11 @@ export function CheckoutFlow({
       }, CHECKOUT_FETCH_TIMEOUT_MS);
       const data = await res.json();
       if (!res.ok || !data.ok) {
+        if (data.code === "AUTHENTICATION_REQUIRED") {
+          // The session ended while this page was open: sign in and come back.
+          router.push("/login?callbackUrl=%2Fcheckout&reason=checkout");
+          return;
+        }
         if (data.code === "OUT_OF_STOCK") {
           toast.error(data.error);
           router.push("/cart");

@@ -3,7 +3,7 @@
 // re-enqueue it here. The retry itself is a conditional update (only a row
 // still FAILED is reset), so a double retry cannot resurrect a row that
 // already delivered or reset it twice.
-import { requireAdminMfaVerified, AuthError } from "@/lib/auth-guard";
+import { requireAdmin, AuthError } from "@/lib/auth-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import { handleRoute } from "@/lib/api";
 import { retryEmailOutboxEntry } from "@/services/email-outbox.service";
@@ -26,7 +26,7 @@ export async function POST(
   // becomes a JSON 500 instead of Next.js's default HTML 500 page.
   return handleRoute(async () => {
   try {
-    const admin = await requireAdminMfaVerified();
+    const admin = await requireAdmin();
 
     const limit = rateLimit(`email-outbox-retry:${admin.id}`, 10, 60_000);
     if (!limit.ok) {

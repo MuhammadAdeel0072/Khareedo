@@ -256,7 +256,7 @@ silently and still counts as a success.
 
 `POST /api/admin/payments/maintenance`
 (`src/app/api/admin/payments/maintenance/route.ts`) runs one runner action
-once, on demand. Admin MFA session required, 10/min per admin, audited
+once, on demand. Admin session required, 10/min per admin, audited
 (`PAYMENT_MAINTENANCE_RUN`). If `SAFEPAY_MAINTENANCE_TOKEN` is set, the
 `x-khd-maintenance-token` header must also match (for server-to-server
 runners such as an external cron). Body: `{"action": "<one of MAINTENANCE_ACTIONS>", "limit": 10}` (`limit` 1–100,
@@ -288,7 +288,7 @@ counts; since Stream F the card flags the dead worker itself instead
 The storefront is unaffected otherwise. On recovery the worker resumes
 from the queue; a crashed worker's claimed rows retry after the 5-minute claim
 lease. An admin can deliver one batch on demand via
-`POST /api/admin/email-outbox/deliver` (admin MFA, 10/min).
+`POST /api/admin/email-outbox/deliver` (admin only, 10/min).
 
 ## 4. Monitoring checklist (operator-owned)
 

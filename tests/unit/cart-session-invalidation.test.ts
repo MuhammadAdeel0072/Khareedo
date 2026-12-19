@@ -39,7 +39,6 @@ function dbUser(overrides: Record<string, unknown> = {}) {
     name: "Customer",
     role: "CUSTOMER",
     passwordChangedAt: null,
-    adminMfa: null,
     ...overrides,
   };
 }

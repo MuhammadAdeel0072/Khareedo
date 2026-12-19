@@ -2,14 +2,14 @@
 // due outbox rows for deployments where the in-process worker does not run
 // (serverless): an admin can trigger exactly the same delivery the worker
 // performs. Protection mirrors the admin payments-maintenance endpoint: an
-// admin MFA-verified session is mandatory, plus a per-admin rate limit.
+// admin session is mandatory, plus a per-admin rate limit.
 // There is no separate cron token here — the maintenance endpoint's shared
 // token is Safepay-specific and does not transfer to email. Concurrency
 // with the worker is safe: rows are claimed atomically inside
 // deliverPendingOutboxEmails, so a row is delivered at most once even if
 // this route and the worker sweep at the same time.
 import { z } from "zod";
-import { requireAdminMfaVerified, AuthError } from "@/lib/auth-guard";
+import { requireAdmin, AuthError } from "@/lib/auth-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import { parseBody, jsonOk, handleRoute } from "@/lib/api";
 import { deliverPendingOutboxEmails } from "@/services/email-outbox.service";
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   // becomes a JSON 500 instead of Next.js's default HTML 500 page.
   return handleRoute(async () => {
   try {
-    const admin = await requireAdminMfaVerified();
+    const admin = await requireAdmin();
 
     const limit = rateLimit(`email-outbox-deliver:${admin.id}`, 10, 60_000);
     if (!limit.ok) {

@@ -129,10 +129,8 @@ per-IP features degraded rather than spoofable.
   health 300/min global) and the CSRF check all run in process. A
   multi-instance deployment needs the shared store (PR-11, blocked on
   Q-01/Q-02) before per-IP limits mean anything across instances.
-- **Admin MFA is bound to the session** (`sid` claim +
-  `AdminMfa.lastVerifiedSessionId`). Admins signed in before the deploy
-  re-verify MFA once after signing in again; there is no migration of
-  old sessions. See `docs/ADMIN-MFA.md`.
+- **Administrators sign in with email and password only** (no second
+  factor). Use a long, unique password; see `docs/ADMIN-ACCOUNT.md`.
 
 ## The Caddyfile (retained, status unverified)
 
@@ -183,8 +181,7 @@ production server may be directly reachable on `:3000`.
   production-ready" — the audit found it is not yet production-ready for
   online payments (Safepay is sandbox-only by design). That claim is a
   product statement, not a deployment instruction, and was left alone.
-- The probe/verify/diagnostic scripts under `scripts/` (e.g.
-  `probe-prod.sh`, `verify-*.sh`) hardcode the original dev machine's
-  path (`/home/z/my-project`) and target a local build on
+- `scripts/probe-prod.sh` and `scripts/verify-*.sh` hardcode the original
+  dev machine's path (`/home/z/my-project`) and target a local build on
   `localhost:3000`. They are one-off diagnostics, not deployment, and
   were kept — but they do not run on any other machine as written.

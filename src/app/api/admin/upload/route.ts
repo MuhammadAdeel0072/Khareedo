@@ -2,7 +2,7 @@
 // Shared by product images (bucket root) and banner images ("banners/" key
 // prefix, selected with target=banner). Admin-gated, request-size bounded,
 // magic-byte validated, collision-resistant object names, upsert disabled.
-import { requireAdminMfaVerified } from "@/lib/auth-guard";
+import { requireAdmin } from "@/lib/auth-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import { handleRoute, jsonError, jsonOk } from "@/lib/api";
 import {
@@ -56,11 +56,11 @@ async function readBoundedBody(request: Request): Promise<ArrayBuffer | null> {
 
 export async function POST(request: Request) {
   return handleRoute(async () => {
-    const admin = await requireAdminMfaVerified();
+    const admin = await requireAdmin();
 
     // Uploads write to storage and are expensive per request: 10/min per
     // admin (Phase 2, area A). Keyed on the admin id, not the IP — an admin
-    // is authenticated and MFA-verified here, so per-account is the right
+    // is an authenticated admin here, so per-account is the right
     // bucket and it cannot be evaded by rotating IPs.
     const limit = rateLimit(`admin-upload:${admin.id}`, 10, 60 * 1000);
     if (!limit.ok) {

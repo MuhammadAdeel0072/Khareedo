@@ -1,6 +1,5 @@
-import { loadSafepayConfig, loadSafepayWebhookSecret, SafepayConfigurationError } from "@/lib/safepay/config";
+import { loadSafepayApiOnlyConfig, loadSafepayWebhookSecret, SafepayConfigurationError } from "@/lib/safepay/config";
 import { capturePaymentAlert } from "@/lib/error-monitoring";
-import { requestOrigin } from "@/lib/request-origin";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { createPaymentWebhookService } from "@/services/payment-webhook.service";
 import { createPaymentPayloadVault } from "@/lib/payments/payload-vault";
@@ -47,7 +46,7 @@ export async function POST(request: Request) {
 
   let config, webhookSecret: string;
   try {
-    config = loadSafepayConfig(process.env, requestOrigin(request.headers) ?? undefined);
+    config = loadSafepayApiOnlyConfig();
     const secret = loadSafepayWebhookSecret();
     if (!secret) throw new SafepayConfigurationError();
     webhookSecret = secret;

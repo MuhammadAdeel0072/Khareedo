@@ -19,7 +19,9 @@ export function WhatsAppFloat({
   storeName: string;
 }) {
   const pathname = usePathname();
-  const hasInlineSupport = pathname.startsWith("/cart") || pathname.startsWith("/checkout");
+  const hasInlineSupport = ["/cart", "/checkout", "/product/"].some((prefix) =>
+    pathname.startsWith(prefix)
+  );
   const href = buildWhatsAppUrl(number, `Hello ${storeName}! I need some assistance with my shopping.`);
 
   return (

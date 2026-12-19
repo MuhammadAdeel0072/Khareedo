@@ -8,6 +8,7 @@ import { formatPKR, formatDate, formatDateTime } from "@/lib/utils";
 import { STATUS_BADGE_CLASSES } from "@/lib/constants";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { requireAdminPage } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Customer · Admin" };
@@ -17,6 +18,7 @@ export default async function AdminCustomerPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireAdminPage();
   const { id } = await params;
   const customer = await adminGetCustomerById(id);
   if (!customer) notFound();

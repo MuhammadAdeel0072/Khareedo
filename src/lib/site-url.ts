@@ -14,3 +14,12 @@
 export function isHttpsDeployment(env: { NEXTAUTH_URL?: string } = process.env): boolean {
   return (env.NEXTAUTH_URL ?? "").startsWith("https://");
 }
+
+/** The configured public origin, or undefined when NEXTAUTH_URL is unset or malformed. */
+export function siteOrigin(env: { NEXTAUTH_URL?: string } = process.env): string | undefined {
+  try {
+    return env.NEXTAUTH_URL ? new URL(env.NEXTAUTH_URL).origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
