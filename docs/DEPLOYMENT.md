@@ -20,6 +20,73 @@ listed here is unverified — do not assume it.
   only when `LOCAL_STORAGE_PROXY_URL` is set, a storage proxy for
   sandbox/CI previews. That proxy is unset in production.
 
+## Vercel deployment
+
+Import `MuhammadAdeel0072/Khareedo` in Vercel (framework preset: Next.js,
+default build command `npm run build`, production branch `main`; PR branches
+get Preview deployments). Enable **System Environment Variables** in project
+settings — the app detects Vercel via `VERCEL`/`VERCEL_ENV`.
+
+Platform behaviour implemented in code:
+
+- **Trusted proxy:** Vercel's edge overwrites `X-Forwarded-For` (anti-spoofing)
+  and sets `X-Real-IP` / `X-Vercel-Forwarded-For` to the client IP, so
+  `TRUSTED_PROXY_IPS` is not required (and must not be set to a guess) on
+  Vercel. Off Vercel, production still fail-boots without it. Never set
+  `VERCEL`/`VERCEL_ENV` manually elsewhere, and never set the
+  `KHAREEDO_ALLOW_UNSET_TRUSTED_PROXY_IPS` escape hatch on Vercel.
+- **Database TLS:** set `SUPABASE_DB_CA_CERT_PEM` to the Supabase CA PEM
+  content (Dashboard → Database Settings → SSL Configuration). It is
+  materialised to a private temp file; verification stays `verify-full`.
+  `SUPABASE_DB_CA_CERT` (file path) remains for Windows/VPS.
+- **Pooling:** use the Supabase **transaction pooler** (port 6543) in
+  `SUPABASE_POSTGRES_URL` on Vercel. Code defaults `connection_limit=1` per
+  function instance and adds `pgbouncer=true` on :6543 (explicit URL params
+  win). Persistent runtimes keep session pooler + limit 3.
+- **Workers/cron:** in-process interval workers are auto-disabled on Vercel.
+  `vercel.json` schedules `GET /api/cron/email-outbox` (03:00 UTC daily) and
+  `GET /api/cron/payment-maintenance` (04:00 UTC daily), authorized by
+  `CRON_SECRET` bearer (fail closed if unset/short). **Plan limit:** Hobby
+  cron jobs run at most once per day (within the scheduled hour); per-minute
+  schedules need Pro. Daily-only means password-reset/verification mail and
+  payment reconciliation can lag up to a day — a known limitation, not a
+  silent one; upgrade the plan or use an external scheduler hitting the same
+  secured endpoints more often if that lag is unacceptable. Cron only fires
+  on the Production deployment.
+- **Origin:** pin `NEXTAUTH_URL` to the production https origin in
+  Production. In Preview it may be left unset: the app derives the origin
+  from `VERCEL_BRANCH_URL`/`VERCEL_URL` (always HTTPS, Secure cookies on).
+  Google OAuth redirect URIs must be registered per exact origin
+  (`{origin}/api/auth/callback/google`); ephemeral preview URLs cannot be
+  wildcard-registered — register a stable branch alias or leave Google unset
+  in Preview.
+- **Safepay stays sandbox.** Register the webhook in the Safepay sandbox
+  dashboard (Developers → Endpoints) as
+  `POST https://<production-domain>/api/webhooks/safepay` with
+  `SAFEPAY_WEBHOOK_SECRET` + `PAYMENT_PAYLOAD_KEY` set in that environment.
+  Do not register ephemeral preview URLs as the production endpoint.
+- **Preview database:** never point Preview at the production database by
+  default. Use a separate Supabase project/branch for Preview
+  `SUPABASE_POSTGRES_URL` (+ its CA PEM); if none exists, Preview deploys
+  must wait or run without DB-backed features — decide explicitly.
+- **Migrations** are never run from the Vercel build. Apply reviewed
+  migrations separately (`db:postgres:deploy`) only after the migration
+  checkpoint is reconciled.
+
+Environment variables (names only; set values in Vercel, never in git/chat):
+Production + Preview: `SUPABASE_POSTGRES_URL` (secret, env-specific DB),
+`SUPABASE_DB_CA_CERT_PEM`, `NEXTAUTH_SECRET` (secret, ≥32, different per env),
+`NEXTAUTH_URL` (Production pinned; Preview optional), SMTP set
+(`SMTP_HOST/PORT/SECURE/USER/PASSWORD/FROM`) for auth mail, optional Google
+pair, Safepay sandbox set (`SAFEPAY_ENVIRONMENT=sandbox`,
+`SAFEPAY_ENTRY_MODE`, `SAFEPAY_MERCHANT_API_KEY`, `SAFEPAY_SECRET_KEY`,
+`SAFEPAY_RETURN_STATE_SECRET`, `SAFEPAY_WEBHOOK_SECRET`,
+`PAYMENT_PAYLOAD_KEY`), `NEXT_PUBLIC_SUPABASE_URL` +
+`SUPABASE_SERVICE_ROLE_KEY` (secret) for storage. Production only:
+`CRON_SECRET` (secret, ≥16). Development: local `.env` equivalents.
+Never set on Vercel: `TRUSTED_PROXY_IPS` (unneeded), escape hatches,
+`DATABASE_URL`, seed vars, `VERCEL*` system vars manually.
+
 ## Database
 
 - Supabase PostgreSQL is the application database

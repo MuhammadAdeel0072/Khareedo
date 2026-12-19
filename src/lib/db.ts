@@ -1,5 +1,7 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createHash } from "node:crypto";
 import { PrismaClient as PostgresPrismaClient } from "../../generated/postgres-client";
 import {
   getPerformanceContext,
@@ -29,6 +31,37 @@ const SLOW_DATABASE_OPERATION_THRESHOLD_MS = 1_000;
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
+
+/**
+ * Normalise + validate PEM content from an env var and write it to a private
+ * temp file for Prisma's sslrootcert path. Accepts real newlines or escaped
+ * \n sequences (single-line env entry). Throws on anything that is not a
+ * PEM certificate — verification is never weakened to make a bad value work.
+ */
+export function materialiseCaPem(raw: string): string {
+  const pem = raw.includes("\\n") ? raw.replace(/\\n/g, "\n") : raw;
+  const trimmed = pem.trim();
+  if (
+    !trimmed.startsWith("-----BEGIN CERTIFICATE-----") ||
+    !trimmed.endsWith("-----END CERTIFICATE-----")
+  ) {
+    throw new Error(
+      "SUPABASE_DB_CA_CERT_PEM is not a PEM certificate (expected -----BEGIN CERTIFICATE----- … -----END CERTIFICATE-----). " +
+        "Paste the full Supabase CA certificate content; do not disable TLS verification."
+    );
+  }
+  const body = trimmed
+    .replace("-----BEGIN CERTIFICATE-----", "")
+    .replace("-----END CERTIFICATE-----", "")
+    .replace(/\s+/g, "");
+  if (!/^[A-Za-z0-9+/=]+$/.test(body) || body.length < 100) {
+    throw new Error("SUPABASE_DB_CA_CERT_PEM certificate body is not valid base64 PEM content.");
+  }
+  const name = `khareedo-supabase-ca-${createHash("sha256").update(trimmed).digest("hex").slice(0, 16)}.pem`;
+  const caPath = join(tmpdir(), name);
+  writeFileSync(caPath, `${trimmed}\n`, { mode: 0o600 });
+  return caPath;
+}
 
 export function postgresConnectionUrl(): string {
   const connectionString = process.env.SUPABASE_POSTGRES_URL;
@@ -61,10 +94,21 @@ export function postgresConnectionUrl(): string {
   // small pool avoids exhausting the pooler's per-user budget).
   if (url.hostname.endsWith(".pooler.supabase.com")) {
     if (!url.searchParams.has("connection_limit")) {
+      // Serverless (Vercel): many short-lived function instances each hold a
+      // pool, so default to ONE connection per instance and rely on the
+      // Supabase transaction pooler (port 6543). Persistent runtimes keep 3.
+      // An explicit connection_limit in the URL always wins.
+      const onVercel = process.env.VERCEL === "1" || Boolean(process.env.VERCEL_ENV);
       url.searchParams.set(
         "connection_limit",
-        String(SUPABASE_POOLER_CONNECTION_LIMIT)
+        String(onVercel ? 1 : SUPABASE_POOLER_CONNECTION_LIMIT)
       );
+    }
+    // Transaction-mode pooler (6543) requires Prisma's pgbouncer mode
+    // (disables prepared statements PgBouncer transaction pooling cannot
+    // keep). Added only for :6543 and only when absent.
+    if (url.port === "6543" && !url.searchParams.has("pgbouncer")) {
+      url.searchParams.set("pgbouncer", "true");
     }
     if (!url.searchParams.has("pool_timeout")) {
       url.searchParams.set(
@@ -104,17 +148,26 @@ export function postgresConnectionUrl(): string {
   const isSupabaseHost =
     url.hostname.endsWith(".pooler.supabase.com") ||
     url.hostname.endsWith(".supabase.co");
+  // CA source, in precedence order:
+  // 1. SUPABASE_DB_CA_CERT_PEM — PEM content in an env var (Vercel/serverless,
+  //    where no local cert file exists). Prisma's engine takes sslrootcert as
+  //    a FILE path, so the validated PEM is materialised to a private temp
+  //    file (0600) and that path is used. TLS stays verify-full.
+  // 2. SUPABASE_DB_CA_CERT — local file path (Windows/VPS).
+  const caPemRaw = process.env.SUPABASE_DB_CA_CERT_PEM;
   const caCertificate = process.env.SUPABASE_DB_CA_CERT;
-  if (isSupabaseHost && !caCertificate) {
+  if (isSupabaseHost && !caPemRaw && !caCertificate) {
     throw new Error(
-      "SUPABASE_DB_CA_CERT is required when connecting to a Supabase host. " +
+      "SUPABASE_DB_CA_CERT_PEM (or SUPABASE_DB_CA_CERT) is required when connecting to a Supabase host. " +
         "Supabase Postgres presents a certificate signed by Supabase's private CA, " +
         "which is not in the runtime's trusted roots, so verify-full TLS fails without it. " +
-        "Download the CA certificate from Supabase Dashboard → Database Settings → SSL Configuration " +
-        "and set SUPABASE_DB_CA_CERT to its file path."
+        "Download the CA certificate from Supabase Dashboard → Database Settings → SSL Configuration; " +
+        "on Vercel paste its PEM content into SUPABASE_DB_CA_CERT_PEM, locally set SUPABASE_DB_CA_CERT to its file path."
     );
   }
-  if (caCertificate) {
+  if (caPemRaw) {
+    url.searchParams.set("sslrootcert", materialiseCaPem(caPemRaw));
+  } else if (caCertificate) {
     const caPath = resolve(caCertificate);
     readFileSync(caPath);
     url.searchParams.set("sslrootcert", caPath);

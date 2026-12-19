@@ -43,13 +43,15 @@ describe("postgresConnectionUrl (src/lib/db.ts)", () => {
   it("fails fast with a clear error for a Supabase pooler host without a CA cert", async () => {
     vi.stubEnv("SUPABASE_POSTGRES_URL", POOLER_URL);
     vi.stubEnv("SUPABASE_DB_CA_CERT", "");
-    await expect(import("@/lib/db")).rejects.toThrow(/SUPABASE_DB_CA_CERT is required/);
+    vi.stubEnv("SUPABASE_DB_CA_CERT_PEM", "");
+    await expect(import("@/lib/db")).rejects.toThrow(/SUPABASE_DB_CA_CERT_PEM \(or SUPABASE_DB_CA_CERT\) is required/);
   });
 
   it("fails fast with a clear error for a direct Supabase host without a CA cert", async () => {
     vi.stubEnv("SUPABASE_POSTGRES_URL", DIRECT_URL);
     vi.stubEnv("SUPABASE_DB_CA_CERT", "");
-    await expect(import("@/lib/db")).rejects.toThrow(/SUPABASE_DB_CA_CERT is required/);
+    vi.stubEnv("SUPABASE_DB_CA_CERT_PEM", "");
+    await expect(import("@/lib/db")).rejects.toThrow(/SUPABASE_DB_CA_CERT_PEM \(or SUPABASE_DB_CA_CERT\) is required/);
   });
 
   it("accepts a Supabase pooler host with a CA cert and pins sslrootcert + verify-full", async () => {
@@ -65,6 +67,7 @@ describe("postgresConnectionUrl (src/lib/db.ts)", () => {
   it("does not require a CA cert for a loopback database", async () => {
     vi.stubEnv("SUPABASE_POSTGRES_URL", LOOPBACK_URL);
     vi.stubEnv("SUPABASE_DB_CA_CERT", "");
+    vi.stubEnv("SUPABASE_DB_CA_CERT_PEM", "");
     const { postgresConnectionUrl } = await import("@/lib/db");
     const url = new URL(postgresConnectionUrl());
     expect(url.searchParams.get("sslmode")).toBe("disable");
@@ -74,6 +77,7 @@ describe("postgresConnectionUrl (src/lib/db.ts)", () => {
   it("does not require a CA cert for a non-Supabase remote host", async () => {
     vi.stubEnv("SUPABASE_POSTGRES_URL", OTHER_REMOTE_URL);
     vi.stubEnv("SUPABASE_DB_CA_CERT", "");
+    vi.stubEnv("SUPABASE_DB_CA_CERT_PEM", "");
     const { postgresConnectionUrl } = await import("@/lib/db");
     const url = new URL(postgresConnectionUrl());
     expect(url.searchParams.get("sslmode")).toBe("verify-full");
@@ -91,6 +95,7 @@ describe("postgresConnectionUrl (src/lib/db.ts)", () => {
   it("sets the statement timeout on loopback databases too", async () => {
     vi.stubEnv("SUPABASE_POSTGRES_URL", LOOPBACK_URL);
     vi.stubEnv("SUPABASE_DB_CA_CERT", "");
+    vi.stubEnv("SUPABASE_DB_CA_CERT_PEM", "");
     const { postgresConnectionUrl } = await import("@/lib/db");
     const url = new URL(postgresConnectionUrl());
     expect(url.searchParams.get("options")).toBe("-c statement_timeout=30000");
@@ -102,6 +107,7 @@ describe("postgresConnectionUrl (src/lib/db.ts)", () => {
       `${LOOPBACK_URL}?options=${encodeURIComponent("-c statement_timeout=5000")}`,
     );
     vi.stubEnv("SUPABASE_DB_CA_CERT", "");
+    vi.stubEnv("SUPABASE_DB_CA_CERT_PEM", "");
     const { postgresConnectionUrl } = await import("@/lib/db");
     const url = new URL(postgresConnectionUrl());
     expect(url.searchParams.get("options")).toBe("-c statement_timeout=5000");
@@ -122,6 +128,7 @@ describe("postgresConnectionUrl (src/lib/db.ts)", () => {
   it("requires SUPABASE_POSTGRES_URL", async () => {
     vi.stubEnv("SUPABASE_POSTGRES_URL", "");
     vi.stubEnv("SUPABASE_DB_CA_CERT", "");
+    vi.stubEnv("SUPABASE_DB_CA_CERT_PEM", "");
     await expect(import("@/lib/db")).rejects.toThrow(/SUPABASE_POSTGRES_URL is required/);
   });
 });

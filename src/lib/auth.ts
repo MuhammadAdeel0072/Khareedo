@@ -14,7 +14,7 @@ import { verifyEmailTokenForLogin } from "@/services/email-verification.service"
 import { ADMIN_AUDIT_ACTIONS, recordAdminAuditBestEffort } from "@/services/admin-audit.service";
 import { captureError } from "@/lib/error-monitoring";
 import { encodeSessionToken } from "@/lib/session-token";
-import { isHttpsDeployment } from "@/lib/site-url";
+import { isHttpsDeployment, siteOrigin } from "@/lib/site-url";
 import { clientIp } from "@/lib/rate-limit";
 import {
   LOGIN_RATE_LIMIT_ERROR,
@@ -110,7 +110,13 @@ if (process.env.NODE_ENV === "production") {
     }
   } else if (
     process.env.NEXT_PHASE !== "phase-production-build" &&
-    process.env.KHAREEDO_ALLOW_MISSING_NEXTAUTH_URL !== "1"
+    process.env.KHAREEDO_ALLOW_MISSING_NEXTAUTH_URL !== "1" &&
+    // On Vercel the platform origin (VERCEL_PROJECT_PRODUCTION_URL /
+    // VERCEL_BRANCH_URL / VERCEL_URL) is always HTTPS and siteOrigin() /
+    // isHttpsDeployment() derive Secure cookies from it, so an unset
+    // NEXTAUTH_URL is safe there. Pinning NEXTAUTH_URL is still recommended
+    // for production (custom domain).
+    !siteOrigin()
   ) {
     throw new Error(
       "KHAREEDO CONFIG ERROR: NEXTAUTH_URL is not set in production. " +
