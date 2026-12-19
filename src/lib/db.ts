@@ -47,12 +47,32 @@ function isVercelHosted(): boolean {
 }
 
 /**
+ * Trim whitespace/newlines and strip ONE pair of surrounding single/double
+ * quotes from an env value. Dashboard env entry (Vercel included) takes the
+ * value literally, so a value pasted from a .env file as "postgresql://…"
+ * keeps its quotes and fails URL parsing with an opaque "Invalid URL".
+ * Only a matched outer pair is removed; inner content is untouched.
+ */
+function normaliseEnvValue(raw: string): string {
+  const trimmed = raw.trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+/**
  * Normalise + validate PEM content from an env var and write it to a private
  * temp file for Prisma's sslrootcert path. Accepts real newlines or escaped
  * \n sequences (single-line env entry). Throws on anything that is not a
  * PEM certificate — verification is never weakened to make a bad value work.
  */
-export function materialiseCaPem(raw: string): string {
+export function materialiseCaPem(rawInput: string): string {
+  const raw = normaliseEnvValue(rawInput);
   const pem = raw.includes("\\n") ? raw.replace(/\\n/g, "\n") : raw;
   const trimmed = pem.trim();
   if (
@@ -89,14 +109,35 @@ export function materialiseCaPem(raw: string): string {
 }
 
 export function postgresConnectionUrl(): string {
-  const connectionString = process.env.SUPABASE_POSTGRES_URL;
+  const rawConnectionString = process.env.SUPABASE_POSTGRES_URL;
+  const connectionString = rawConnectionString
+    ? normaliseEnvValue(rawConnectionString)
+    : "";
   if (!connectionString) {
     throw new Error("SUPABASE_POSTGRES_URL is required for the application database.");
   }
 
-  const url = new URL(connectionString);
+  // Fail fast with an actionable message that names the variable and the
+  // expected format — never echo the value (it contains the DB password).
+  // A raw `new URL()` TypeError ("Invalid URL") at build/page-data time
+  // gives no hint which env var is malformed.
+  let url: URL;
+  try {
+    url = new URL(connectionString);
+  } catch {
+    throw new Error(
+      "SUPABASE_POSTGRES_URL is not a valid PostgreSQL connection URL. " +
+        "Expected format: postgresql://USER:PASSWORD@HOST:PORT/DATABASE " +
+        "(copy it from Supabase Dashboard → Connect, paste the value without " +
+        "surrounding quotes or line breaks, and URL-encode special characters " +
+        "in the password). The configured value is not shown for security."
+    );
+  }
   if (url.protocol !== "postgres:" && url.protocol !== "postgresql:") {
-    throw new Error("SUPABASE_POSTGRES_URL must be a PostgreSQL connection URL.");
+    throw new Error(
+      "SUPABASE_POSTGRES_URL must be a PostgreSQL connection URL " +
+        "(postgresql://USER:PASSWORD@HOST:PORT/DATABASE)."
+    );
   }
 
   // Loopback databases (local dev / preview / CI) have no TLS layer; anything
@@ -181,9 +222,14 @@ export function postgresConnectionUrl(): string {
   // 2. SUPABASE_DB_CA_CERT — local file path (Windows/VPS). Ignored on Vercel:
   //    a path from another machine can never exist there, and resolve() on
   //    Linux turns "D:\\..." into "<cwd>/D:\\...", a misleading ENOENT.
-  const caPemRaw = process.env.SUPABASE_DB_CA_CERT_PEM;
+  const caPemRaw = process.env.SUPABASE_DB_CA_CERT_PEM
+    ? normaliseEnvValue(process.env.SUPABASE_DB_CA_CERT_PEM)
+    : undefined;
   const onVercel = isVercelHosted();
-  const caCertificate = onVercel ? undefined : process.env.SUPABASE_DB_CA_CERT;
+  const caCertificate =
+    onVercel || !process.env.SUPABASE_DB_CA_CERT
+      ? undefined
+      : normaliseEnvValue(process.env.SUPABASE_DB_CA_CERT) || undefined;
   if (isSupabaseHost && !caPemRaw && !caCertificate) {
     if (onVercel) {
       throw new Error(
