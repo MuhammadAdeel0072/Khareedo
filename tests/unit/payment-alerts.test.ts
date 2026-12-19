@@ -9,6 +9,7 @@ vi.mock("@/lib/error-monitoring", () => monitoringMocks);
 vi.mock("@/lib/performance-timing", () => ({
   getPerformanceRequestId: () => "req-test",
 }));
+vi.mock("@/lib/db", () => ({ db: {} }));
 
 import { AuthError } from "@/lib/auth-guard";
 import { handleRoute } from "@/lib/api";

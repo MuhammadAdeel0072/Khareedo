@@ -9,6 +9,8 @@
 // be able to inject text into the structured error log.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/db", () => ({ db: {} }));
+
 const monitoringMocks = vi.hoisted(() => ({
   captureError: vi.fn(),
 }));

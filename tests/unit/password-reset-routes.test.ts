@@ -11,6 +11,8 @@
 // reach this response.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/db", () => ({ db: {} }));
+
 const { mockRequestPasswordReset, mockResetPasswordWithToken } = vi.hoisted(() => ({
   mockRequestPasswordReset: vi.fn(),
   mockResetPasswordWithToken: vi.fn(),

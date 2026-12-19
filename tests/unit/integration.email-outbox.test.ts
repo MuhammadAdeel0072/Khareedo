@@ -43,6 +43,12 @@ vi.mock("@/services/email.service", () => ({
     if (verificationShouldFail) throw new Error("SMTP connection refused");
     sentVerificationTokens.push({ email, token });
   }),
+  sendOrderConfirmedEmail: vi.fn(async () => {}),
+  sendOrderStatusEmail: vi.fn(async () => {}),
+  sendOrderCancelledEmail: vi.fn(async () => {}),
+  sendOrderPaymentSucceededEmail: vi.fn(async () => {}),
+  sendOrderPaymentFailedEmail: vi.fn(async () => {}),
+  sendOrderRefundSucceededEmail: vi.fn(async () => {}),
 }));
 
 import { db } from "@/lib/db";

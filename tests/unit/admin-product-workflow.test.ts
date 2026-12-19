@@ -53,7 +53,12 @@ vi.mock("@/lib/auth-guard", () => ({
   requireAdminMfaVerified: mocks.requireAdmin,
 }));
 vi.mock("@/lib/db", () => ({
-  db: { category: { findUnique: mocks.categoryFindUnique } },
+  db: {
+    category: { findUnique: mocks.categoryFindUnique },
+    adminAuditLog: {
+      create: vi.fn().mockResolvedValue({ id: "audit-test" }),
+    },
+  },
 }));
 vi.mock("@/services/products.service", () => ({
   adminCreateProduct: mocks.adminCreateProduct,

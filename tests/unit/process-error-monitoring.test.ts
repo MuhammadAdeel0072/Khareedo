@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
 // Process-level error monitoring is verified in a real child process running
@@ -16,7 +17,11 @@ const hookPath = path.join(repoRoot, "tests/helpers/register-ts-alias.mjs");
 const harnessPath = path.join(repoRoot, "tests/helpers/process-error-harness.ts");
 
 function runHarness(scenario: "unhandled-rejection" | "uncaught-exception") {
-  return spawnSync(process.execPath, ["--import", hookPath, harnessPath], {
+  return spawnSync(process.execPath, [
+  "--import",
+  pathToFileURL(hookPath).href,
+  harnessPath,
+], {
     cwd: repoRoot,
     encoding: "utf-8",
     timeout: 30_000,

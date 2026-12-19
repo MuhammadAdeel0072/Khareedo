@@ -3,7 +3,16 @@
 // bounded) and audit-context construction. Database-backed behaviour
 // (record + list + transactional atomicity) is covered by
 // tests/unit/integration.admin-audit.test.ts, which runs under test:db.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/db", () => ({
+  db: {
+    adminAuditLog: {
+      create: vi.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
+    },
+  },
+}));
 import {
   adminAuditContext,
   sanitizeAuditMetadata,

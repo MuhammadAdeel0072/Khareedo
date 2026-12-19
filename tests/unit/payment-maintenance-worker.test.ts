@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/db", () => ({ db: {} }));
+
 import { createPaymentMaintenanceWorker, startPaymentMaintenanceWorker } from "@/services/payment-maintenance-worker.service";
 import type { MaintenanceAction, MaintenanceRunResult } from "@/services/payment-maintenance.service";
 

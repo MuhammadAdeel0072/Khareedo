@@ -4,7 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // pin the HTTP contract (authorization, sandbox code gate, validation, status mapping,
 // rate limiting, serialization) — not the ledger semantics, which the integration suite covers.
 const mocks = vi.hoisted(() => ({
-  db: { $transaction: vi.fn() },
+  db: {
+  $transaction: vi.fn(),
+  adminAuditLog: {
+    create: vi.fn().mockResolvedValue({ id: "audit-test" }),
+    findMany: vi.fn().mockResolvedValue([]),
+    count: vi.fn().mockResolvedValue(0),
+  },
+},
   requireAdmin: vi.fn(),
   rateLimit: vi.fn(() => ({ ok: true, retryAfterSec: 0 })),
   loadSafepayConfig: vi.fn(),
