@@ -1,5 +1,6 @@
 // Server-side session guards (NFR-10/11/12, FR-38, BR-14).
 // Always resolves the session on the SERVER — never trust client-sent roles/ids.
+import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { cache } from "react";
 import { authOptions } from "@/lib/auth";
@@ -10,40 +11,6 @@ export interface SessionUser {
   email: string;
   name?: string | null;
   role: string;
-  // Admin MFA state (PR-10), re-read from the DB on every request alongside
-  // the role. Null for customers and for admins who never enrolled.
-  mfaEnabledAt: Date | null;
-  mfaLastVerifiedAt: Date | null;
-  // Session the admin last verified MFA in (Phase 2, area B — M-4). Null
-  // when never verified in a session-bound way.
-  mfaLastVerifiedSessionId: string | null;
-  // This JWT's session identifier (`sid` claim, minted at sign-in).
-  // Undefined on tokens issued before the change.
-  sessionSid: string | undefined;
-}
-
-/**
- * Decide whether MFA is verified for a session issued at `iat` (seconds).
- * The guard requires lastVerifiedAt to be after the session's issued-at
- * time AND the verification to be bound to this exact session
- * (lastVerifiedSessionId === sessionSid), so each new login must verify MFA
- * again — the same pattern as PR-09's passwordChangedAt — and a
- * verification performed in one session cannot authorize a different
- * (possibly stolen) session. When any value is missing the check cannot
- * apply and the session is not MFA-verified (fail closed). Sessions issued
- * before the sid change carry no sid, so their admins re-verify once after
- * signing in again.
- */
-export function isMfaVerifiedForSession(
-  lastVerifiedAt: Date | null,
-  iat: number | undefined,
-  lastVerifiedSessionId: string | null | undefined,
-  sessionSid: string | undefined
-): boolean {
-  if (!lastVerifiedAt || typeof iat !== "number") return false;
-  if (lastVerifiedAt.getTime() <= iat * 1000) return false;
-  if (!lastVerifiedSessionId || !sessionSid) return false;
-  return lastVerifiedSessionId === sessionSid;
 }
 
 /**
@@ -75,10 +42,6 @@ const readRequestUser = cache(async (): Promise<SessionUser | null> => {
       name: true,
       role: true,
       passwordChangedAt: true,
-      // Admin MFA state (PR-10). The secret is never selected here — only
-      // the timestamps and session binding the guard needs to decide
-      // enforcement.
-      adminMfa: { select: { enabledAt: true, lastVerifiedAt: true, lastVerifiedSessionId: true } },
     },
   });
   if (!user) return null;
@@ -94,17 +57,15 @@ const readRequestUser = cache(async (): Promise<SessionUser | null> => {
     email: user.email,
     name: user.name,
     role: user.role,
-    mfaEnabledAt: user.adminMfa?.enabledAt ?? null,
-    mfaLastVerifiedAt: user.adminMfa?.lastVerifiedAt ?? null,
-    mfaLastVerifiedSessionId: user.adminMfa?.lastVerifiedSessionId ?? null,
-    sessionSid: session.sid,
   };
 });
 
-export function getRequestSession() {
-  return readRequestSession();
-}
-
+/**
+ * The signed-in user, or null. This is the ONLY way pages and components may
+ * decide "is someone signed in?": the raw session cookie stays readable after
+ * the account behind it is gone or its password changed, so anything reading
+ * the cookie directly (the header used to) disagrees with every guarded page.
+ */
 export function getSessionUser(): Promise<SessionUser | null> {
   return readRequestUser();
 }
@@ -115,10 +76,25 @@ export async function requireUser(): Promise<SessionUser> {
   return user;
 }
 
+/** Every admin API route calls this. The role comes from the database, not the JWT. */
 export async function requireAdmin(): Promise<SessionUser> {
   const user = await getSessionUser();
   if (!user) throw new AuthError("Please sign in to continue", 401);
   if (user.role !== "ADMIN") throw new AuthError("Administrator access required", 403);
+  return user;
+}
+
+/**
+ * Every page in the admin panel calls this first. The panel layout is not
+ * enough: Next.js does not re-render layouts on in-app navigation, and the
+ * proxy only sees the role stored in the cookie.
+ */
+export async function requireAdminPage(): Promise<SessionUser> {
+  const user = await getSessionUser();
+  // No usable session (expired, or signed out by a password change) is not the
+  // same as "not an administrator", so only the second case says Forbidden.
+  if (!user) redirect("/admin/login");
+  if (user.role !== "ADMIN") redirect("/admin/login?error=Forbidden");
   return user;
 }
 
@@ -128,50 +104,4 @@ export class AuthError extends Error {
     super(message);
     this.status = status;
   }
-}
-
-export class MfaRequiredError extends AuthError {
-  code: "MFA_ENROLLMENT_REQUIRED" | "MFA_VERIFICATION_REQUIRED";
-  constructor(code: "MFA_ENROLLMENT_REQUIRED" | "MFA_VERIFICATION_REQUIRED", message: string, status: number) {
-    super(message, status);
-    this.code = code;
-  }
-}
-
-/**
- * Require an administrator whose MFA is enabled AND verified for this
- * session (PR-10). Used by the admin panel and all admin API routes except
- * the MFA setup/verify routes themselves (which use requireAdmin, so an
- * admin can enroll or verify). Throws MfaRequiredError with a machine-
- * readable code so callers can redirect to the right page:
- * - MFA_ENROLLMENT_REQUIRED (403): the admin has not enabled MFA yet.
- * - MFA_VERIFICATION_REQUIRED (401): MFA is enabled but this session has
- *   not verified it yet (lastVerifiedAt is not after the session's iat).
- * Customer accounts are never subject to this check.
- */
-export async function requireAdminMfaVerified(): Promise<SessionUser> {
-  const user = await requireAdmin();
-  if (!user.mfaEnabledAt) {
-    throw new MfaRequiredError(
-      "MFA_ENROLLMENT_REQUIRED",
-      "Administrator MFA is required. Please set up multi-factor authentication.",
-      403
-    );
-  }
-  const session = await getRequestSession();
-  if (
-    !isMfaVerifiedForSession(
-      user.mfaLastVerifiedAt,
-      session?.iat,
-      user.mfaLastVerifiedSessionId,
-      user.sessionSid
-    )
-  ) {
-    throw new MfaRequiredError(
-      "MFA_VERIFICATION_REQUIRED",
-      "Please verify your multi-factor authentication code to continue.",
-      401
-    );
-  }
-  return user;
 }

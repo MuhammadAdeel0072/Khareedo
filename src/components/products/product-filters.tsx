@@ -95,10 +95,12 @@ export function ProductFilters({
             <li key={c.slug}>
               <Label
                 className="flex cursor-pointer items-center justify-between gap-2 text-sm font-normal"
-                onClick={() => setParam({ category: activeCategory === c.slug ? null : c.slug })}
               >
                 <span className="flex items-center gap-2">
-                  <Checkbox checked={activeCategory === c.slug} aria-hidden="true" tabIndex={-1} />
+                  <Checkbox
+                    checked={activeCategory === c.slug}
+                    onCheckedChange={(checked) => setParam({ category: checked ? c.slug : null })}
+                  />
                   <span className={activeCategory === c.slug ? "font-semibold text-primary" : ""}>
                     {c.name}
                   </span>
@@ -139,9 +141,11 @@ export function ProductFilters({
               <li key={brand}>
                 <Label
                   className="flex cursor-pointer items-center gap-2 text-sm font-normal"
-                  onClick={() => setParam({ brand: activeBrand === brand ? null : brand })}
                 >
-                  <Checkbox checked={activeBrand === brand} aria-hidden="true" tabIndex={-1} />
+                  <Checkbox
+                    checked={activeBrand === brand}
+                    onCheckedChange={(checked) => setParam({ brand: checked ? brand : null })}
+                  />
                   <span className={activeBrand === brand ? "font-semibold text-primary" : ""}>
                     {brand}
                   </span>

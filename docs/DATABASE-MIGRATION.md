@@ -10,6 +10,13 @@
   `SUPABASE_POSTGRES_URL`.
 - `DATABASE_URL` remains the SQLite URL for local Prisma operations and the
   disposable SQLite test harness. It is not the application runtime URL.
+- `npm run dev` uses Supabase too. Do not set `SUPABASE_POSTGRES_URL` in
+  `.env.development.local`: that file overrides `.env` and silently switches the
+  database. To check a running dev server, open `/api/db-target`;
+  `{"databaseIsLoopback":false}` means it is not a local database.
+- Keep `PAYMENT_MAINTENANCE_WORKER=off` and `EMAIL_OUTBOX_WORKER=off` in
+  `.env.development.local`, so that starting a dev server does not change orders
+  or send queued emails on the shared database by itself.
 - Keep `db/custom.db` and its verified backup unchanged.
 
 ## Do not use the legacy SQL files
@@ -46,7 +53,8 @@ SSL Configuration** and set its runtime path in `SUPABASE_DB_CA_CERT`.
 is not required to complete the application cutover:
 
 ```powershell
-npx prisma validate --schema .\prisma\schema.postgres.prisma
+npm run db:postgres:validate   # no connection
+npm run db:postgres:status     # read-only; lists pending migrations
 npm run db:postgres:deploy
 ```
 

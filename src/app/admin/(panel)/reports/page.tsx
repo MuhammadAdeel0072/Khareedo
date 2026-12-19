@@ -11,6 +11,7 @@ import { getReportSummary } from "@/services/reports.service";
 import { getLowStockProducts } from "@/services/inventory.service";
 import NextDynamic from "next/dynamic";
 import { ExportButtons } from "@/components/admin/export-buttons";
+import { requireAdminPage } from "@/lib/auth-guard";
 // Batch 3 perf: the Recharts charts load as a separate chunk instead of in
 // this page's initial bundle. Plain next/dynamic (ssr: true) — ssr: false is
 // not allowed in Server Components, so the charts still render server-side,
@@ -43,6 +44,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export default async function AdminReportsPage() {
+  await requireAdminPage();
   const [summary, lowStock] = await Promise.all([
     getReportSummary(),
     getLowStockProducts(8),

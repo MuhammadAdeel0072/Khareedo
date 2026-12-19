@@ -26,6 +26,18 @@
 // loud `SECURITY` warning and IGNORED: it is never trusted. If every entry
 // is invalid, the configuration is exactly as if the variable were unset.
 //
+// Vercel platform mode: when the app runs on Vercel (VERCEL=1 / VERCEL_ENV
+// set by the platform — enable "System Environment Variables" in project
+// settings), Vercel's edge overwrites X-Forwarded-For and does not forward
+// external values specifically to prevent IP spoofing, and X-Real-IP /
+// X-Vercel-Forwarded-For carry that same platform-computed client IP
+// (Vercel request-headers documentation). Forwarded headers are therefore
+// trusted in Vercel mode WITHOUT TRUSTED_PROXY_IPS (whose IPs are not
+// knowable/stable on Vercel), and clientIp() prefers the platform headers.
+// Setting VERCEL=1 outside Vercel is an operator assertion equivalent to
+// listing a trusted proxy — never set it on a directly reachable server.
+// Non-Vercel production behaviour is unchanged.
+//
 // Honest limitation: Next.js route handlers cannot see the TCP peer IP, so
 // this is an operator assertion, not a runtime peer check — the app cannot
 // verify that the request actually came through a listed proxy. The CIDR
@@ -172,6 +184,7 @@ const warnedInvalidForRaw = new Set<string>();
 const warnedUnsetForKey = new Set<string>();
 
 function maybeWarnUnset(validCount: number, raw: string): void {
+  if (isVercelPlatform()) return;
   if (process.env.NODE_ENV !== "production") return;
   // The build step runs with NODE_ENV=production but its env is CI's, not
   // the runtime's — warning there would be noise about the wrong env.
@@ -218,9 +231,22 @@ export function trustedProxyIps(): string[] {
   return [...loadConfig()];
 }
 
-/** True when the operator has asserted a trusted proxy is in front. */
+/** True when running on Vercel (platform-set system env vars). */
+export function isVercelPlatform(): boolean {
+  if (process.env.VERCEL === "1") return true;
+  const env = process.env.VERCEL_ENV;
+  return env === "production" || env === "preview" || env === "development";
+}
+
+/** True when forwarded headers may be trusted (configured proxy or Vercel edge). */
 export function isTrustedProxyConfigured(): boolean {
-  return loadConfig().length > 0;
+  return isVercelPlatform() || loadConfig().length > 0;
+}
+
+/** True when `value` is a single valid IPv4/IPv6 address (no CIDR, no list). */
+export function isValidIpAddress(value: string): boolean {
+  const v = value.trim();
+  return parseIpv4Octets(v) !== null || parseIpv6Groups(v) !== null;
 }
 
 function ipv4ToInt(octets: number[]): number {
@@ -308,6 +334,7 @@ export function warnTrustedProxyStartup(): void {
 export function requireTrustedProxyInProduction(): void {
   if (process.env.NODE_ENV !== "production") return;
   if (process.env.NEXT_PHASE === "phase-production-build") return;
+  if (isVercelPlatform()) return; // Vercel edge overwrites forwarded headers.
   if (isTrustedProxyConfigured()) return;
   if (process.env.KHAREEDO_ALLOW_UNSET_TRUSTED_PROXY_IPS === "1") return;
   throw new Error(

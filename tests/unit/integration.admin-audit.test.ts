@@ -6,14 +6,12 @@
 // write (sensitive keys never persist), transactional atomicity (a record
 // written inside a transaction that rolls back does not persist, so a
 // failed action produces no success record), list filters + pagination,
-// and the two transactional hooks — MFA activation and order status
-// change — writing their records atomically with the business action.
+// and the transactional order-status hook writing its record atomically
+// with the business action.
 import { describe, expect, it, beforeAll, afterAll, vi } from "vitest";
 import bcrypt from "bcryptjs";
 import { assertDisposableTestDatabase } from "../helpers/disposable-sqlite.mjs";
-import { totpCodeForStep, totpTimeStep } from "@/lib/totp";
 
-const TEST_KEY = Buffer.alloc(32, 11).toString("base64");
 
 vi.mock("@/lib/db", async () => {
   const { PrismaClient } = await import("../../generated/sqlite-client");
@@ -32,10 +30,6 @@ import {
   recordAdminAudit,
   type AdminAuditContext,
 } from "@/services/admin-audit.service";
-import {
-  activateAdminMfa,
-  startAdminMfaEnrollment,
-} from "@/services/admin-mfa.service";
 import { adminUpdateOrderStatus } from "@/services/orders.service";
 
 // These tests run only through the disposable SQLite test harness. They
@@ -49,7 +43,6 @@ let adminEmail = "";
 let auditContext: AdminAuditContext;
 
 beforeAll(async () => {
-  process.env.ADMIN_MFA_ENCRYPTION_KEY = TEST_KEY;
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   adminEmail = `audit-admin-${suffix}@example.invalid`;
   const admin = await db.user.create({
@@ -76,8 +69,6 @@ afterAll(async () => {
   // are not starved by leftovers.
   await db.emailOutbox.deleteMany({ where: { email: "audit-order@example.invalid" } });
   await db.adminAuditLog.deleteMany({ where: { adminUserId: adminId } });
-  await db.adminMfaRecoveryCode.deleteMany({ where: { mfa: { userId: adminId } } });
-  await db.adminMfa.deleteMany({ where: { userId: adminId } });
   await db.order.deleteMany({ where: { customerEmail: "audit-order@example.invalid" } });
   await db.user.deleteMany({ where: { id: adminId } });
   await db.$disconnect();
@@ -172,38 +163,6 @@ describe("admin audit log (integration)", () => {
     });
     expect(secondPage.page).toBe(2);
     expect(secondPage.entries.length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("writes an audit record atomically with MFA activation", async () => {
-    const enrollment = await startAdminMfaEnrollment({
-      userId: adminId,
-      email: adminEmail,
-      audit: auditContext,
-    });
-    expect(enrollment.manualKey).toMatch(/^[A-Z2-7]{32}$/);
-    const step = totpTimeStep();
-    const code = totpCodeForStep(enrollment.manualKey, step);
-    const codes = await activateAdminMfa({
-      userId: adminId,
-      code,
-      audit: auditContext,
-      sessionSid: "session-aaa",
-    });
-    expect(codes).not.toBeNull();
-    expect(codes).toHaveLength(10);
-    const { entries } = await listAdminAuditLogs({
-      adminUserId: adminId,
-      action: "admin.mfa.activated",
-    });
-    expect(entries.length).toBeGreaterThanOrEqual(1);
-    expect(entries[0]?.targetType).toBe("AdminMfa");
-    expect(entries[0]?.targetId).toBe(adminId);
-    // The enrollment record is there too, from the same hook set.
-    const enrolled = await listAdminAuditLogs({
-      adminUserId: adminId,
-      action: "admin.mfa.enrollment_started",
-    });
-    expect(enrolled.entries.length).toBeGreaterThanOrEqual(1);
   });
 
   it("writes an audit record atomically with an order status change", async () => {

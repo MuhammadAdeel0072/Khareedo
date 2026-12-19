@@ -1,5 +1,5 @@
 // Admin email-outbox routes (Phase 3 Chunk 7, H-15 / M-23): retry a FAILED
-// row and trigger an on-demand delivery sweep. Both require an MFA-verified
+// row and trigger an on-demand delivery sweep. Both require an admin
 // admin session and are rate-limited per admin.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
 
   return {
     TestAuthError,
-    requireAdminMfaVerified: vi.fn(),
+    requireAdmin: vi.fn(),
     rateLimit: vi.fn(),
     retryEmailOutboxEntry: vi.fn(),
     deliverPendingOutboxEmails: vi.fn(),
@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/auth-guard", () => ({
-  requireAdminMfaVerified: mocks.requireAdminMfaVerified,
+  requireAdmin: mocks.requireAdmin,
   AuthError: mocks.TestAuthError,
 }));
 
@@ -52,7 +52,7 @@ const admin = { id: "admin-1", role: "ADMIN" };
 describe("admin email-outbox retry route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.requireAdminMfaVerified.mockResolvedValue(admin);
+    mocks.requireAdmin.mockResolvedValue(admin);
     mocks.rateLimit.mockReturnValue({ ok: true, retryAfterSec: 0 });
   });
 
@@ -84,13 +84,13 @@ describe("admin email-outbox retry route", () => {
   });
 
   it("rejects unauthenticated requests and rate-limited ones", async () => {
-    mocks.requireAdminMfaVerified.mockRejectedValue(new mocks.TestAuthError(401));
+    mocks.requireAdmin.mockRejectedValue(new mocks.TestAuthError(401));
     const unauthenticated = await retryPost(new Request("http://localhost/x"), {
       params: Promise.resolve({ id: "row-1" }),
     });
     expect(unauthenticated.status).toBe(401);
 
-    mocks.requireAdminMfaVerified.mockResolvedValue(admin);
+    mocks.requireAdmin.mockResolvedValue(admin);
     mocks.rateLimit.mockReturnValue({ ok: false, retryAfterSec: 30 });
     const limited = await retryPost(new Request("http://localhost/x"), {
       params: Promise.resolve({ id: "row-1" }),
@@ -103,7 +103,7 @@ describe("admin email-outbox retry route", () => {
 describe("admin email-outbox deliver route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.requireAdminMfaVerified.mockResolvedValue(admin);
+    mocks.requireAdmin.mockResolvedValue(admin);
     mocks.rateLimit.mockReturnValue({ ok: true, retryAfterSec: 0 });
   });
 
@@ -154,7 +154,7 @@ describe("admin email-outbox deliver route", () => {
   });
 
   it("rejects unauthenticated requests", async () => {
-    mocks.requireAdminMfaVerified.mockRejectedValue(new mocks.TestAuthError(403));
+    mocks.requireAdmin.mockRejectedValue(new mocks.TestAuthError(403));
 
     const response = await deliverPost(
       new Request("http://localhost/x", {

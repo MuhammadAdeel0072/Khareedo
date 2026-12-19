@@ -13,6 +13,7 @@ import { ExportButtons } from "@/components/admin/export-buttons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { requireAdminPage } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Orders · Admin" };
@@ -22,6 +23,7 @@ export default async function AdminOrdersPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdminPage();
   const params = await searchParams;
   const status = typeof params.status === "string" ? params.status : "";
   const rawPaymentStatus = typeof params.paymentStatus === "string" ? params.paymentStatus : "";

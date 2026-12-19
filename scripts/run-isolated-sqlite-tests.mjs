@@ -85,7 +85,8 @@ function createTestEnvironment(root, token, appUrl) {
     throw new Error("New disposable SQLite database path unexpectedly already exists.");
   }
 
-  const databaseUrl = `file:${databasePath}`;
+  // Forward slashes on every platform: the seed guard rejects backslashes.
+  const databaseUrl = `file:${databasePath.replaceAll(path.sep, "/")}`;
   if (appUrl?.startsWith("file:")) {
     const appPath = canonicalPath(sqlitePathFromUrl(appUrl));
     if (canonicalPath(databasePath) === appPath) {
@@ -176,13 +177,14 @@ function selectTestFiles(arguments_) {
         "tests/unit/integration.safepay-reservations.test.ts",
         "tests/unit/integration.safepay-webhook.test.ts",
         "tests/unit/integration.safepay-return-verify.test.ts",
+        "tests/unit/integration.safepay-payment-flow.test.ts",
         "tests/unit/integration.payment-settlement.test.ts",
         "tests/unit/integration.payment-refunds.test.ts",
         "tests/unit/integration.password-reset.test.ts",
+        "tests/unit/integration.google-auth.test.ts",
         "tests/unit/integration.email-outbox.test.ts",
         "tests/unit/integration.order-emails.test.ts",
-        "tests/unit/integration.admin-mfa.test.ts",
-        "tests/unit/integration.admin-mfa-reset.test.ts",
+        "tests/unit/integration.admin-account.test.ts",
         "tests/unit/integration.admin-audit.test.ts",
         "tests/unit/integration.catalogue.test.ts",
         "tests/unit/integration.cart.test.ts",

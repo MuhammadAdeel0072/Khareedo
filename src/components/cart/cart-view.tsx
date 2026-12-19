@@ -186,7 +186,7 @@ export function CartView({
   const estimatedTotal = cart.subtotal + giftWrapTotal;
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-6 pb-24 lg:grid-cols-[1fr_380px] lg:pb-0">
+    <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[1fr_380px]">
       {/* Items */}
       <div className="min-w-0">
         {mergeNotice && (
@@ -329,7 +329,7 @@ export function CartView({
                       type="button"
                       className="flex h-10 w-10 items-center justify-center rounded-r-lg transition hover:bg-muted disabled:opacity-50"
                       onClick={() => updateQty(item.itemId, item.quantity + 1)}
-                      disabled={pendingId === item.itemId || item.quantity >= item.stock}
+                      disabled={pendingId === item.itemId || item.quantity >= Math.min(item.stock, 20) /* cart API cap */}
                       aria-label="Increase quantity"
                     >
                       <Plus className="h-4 w-4" />
@@ -402,11 +402,8 @@ export function CartView({
         </div>
         <Separator className="my-4" />
         <div className="flex justify-between text-base">
-          {/* "Estimated Total" was misleading (Phase 3, chunk 12
-              follow-up B): the figure excludes delivery and any discount,
-              but was presented as the total. It is the subtotal — delivery
-              is calculated at checkout, as stated above. */}
-          <span className="font-bold">Subtotal</span>
+          {/* Not "Total": delivery and any coupon are only known at checkout. */}
+          <span className="font-bold">Total before delivery</span>
           <span className="font-extrabold text-primary">{formatPKR(estimatedTotal)}</span>
         </div>
         {canCheckout ? (

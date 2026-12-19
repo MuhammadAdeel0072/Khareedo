@@ -71,6 +71,14 @@ describe("Sandbox-scoped payment verification gate", () => {
     });
   });
 
+  it("works without the optional SAFEPAY_SITE_ORIGIN", () => {
+    withEnv({ ...sandboxEnv, SAFEPAY_SITE_ORIGIN: undefined }, () => {
+      for (const channel of ["WEBHOOK", "RECONCILIATION"] as const) {
+        expect(approvedPaymentVerifier({ ...input, channel })).not.toBeNull();
+      }
+    });
+  });
+
   it("stays closed without server configuration", () => {
     withEnv(Object.fromEntries(Object.keys(sandboxEnv).map(key => [key, undefined])), () => {
       expect(approvedPaymentVerifier(input)).toBeNull();

@@ -7,8 +7,7 @@
 // operation fails, the audit row rolls back with it, so a failed action
 // never produces a false success record.
 //
-// Metadata must NEVER contain passwords, tokens, secrets, TOTP secrets,
-// recovery codes, or payment secrets. sanitizeAuditMetadata strips keys
+// Metadata must NEVER contain passwords, tokens, secrets, or payment secrets. sanitizeAuditMetadata strips keys
 // matching sensitive patterns before anything is written.
 import { db } from "@/lib/db";
 import { clampPage } from "@/lib/api";
@@ -21,13 +20,10 @@ import type { Prisma } from "../../generated/postgres-client";
 /** Stable action names, namespaced by domain. */
 export const ADMIN_AUDIT_ACTIONS = {
   AUTH_ADMIN_LOGIN: "admin.auth.login",
-  MFA_ENROLLMENT_STARTED: "admin.mfa.enrollment_started",
-  MFA_ACTIVATED: "admin.mfa.activated",
-  MFA_REPLACEMENT_STARTED: "admin.mfa.replacement_started",
-  MFA_REPLACEMENT_ACTIVATED: "admin.mfa.replacement_activated",
-  MFA_DISABLED: "admin.mfa.disabled",
-  MFA_RESET: "admin.mfa.reset",
-  MFA_RECOVERY_CODES_REGENERATED: "admin.mfa.recovery_codes_regenerated",
+  // Written by scripts/admin-account.mjs. Older logs also contain admin.mfa.*
+  // rows from before admin MFA was removed; they stay readable.
+  ACCOUNT_CREATED: "admin.account.created",
+  ACCOUNT_PASSWORD_RESET: "admin.account.password_reset",
   PRODUCT_CREATED: "admin.product.created",
   PRODUCT_UPDATED: "admin.product.updated",
   PRODUCT_ARCHIVED: "admin.product.archived",

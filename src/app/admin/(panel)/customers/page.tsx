@@ -4,6 +4,7 @@ import { adminListCustomerSummaries } from "@/services/users.service";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { formatPKR, formatDate, initials } from "@/lib/utils";
 import { ExportButtons } from "@/components/admin/export-buttons";
+import { requireAdminPage } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Customers · Admin" };
@@ -13,6 +14,7 @@ export default async function AdminCustomersPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdminPage();
   const params = await searchParams;
   const page = Number(typeof params.page === "string" ? params.page : "1") || 1;
   const result = await adminListCustomerSummaries({ page });

@@ -137,6 +137,7 @@ export function RegisterForm({ googleEnabled }: { googleEnabled: boolean }) {
                 setErrors({ _: message });
                 setLoading(false);
               }}
+              onRestore={() => setLoading(false)}
             />
           </div>
         )}

@@ -8,12 +8,13 @@
 // order reference — only the detail page did.)
 // Delivered and discarded rows are deleted by the worker, so they never
 // appear here. URL is the single source of truth: status and page live in
-// the query string. Role + MFA are enforced by the admin panel layout.
+// the query string. The admin role is enforced by the admin panel layout.
 import Link from "next/link";
 import { listEmailOutboxEntries, EMAIL_OUTBOX_STATUSES, emailOutboxOrderReference, emailOutboxTypeLabel } from "@/services/email-outbox.service";
 import { formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { requireAdminPage } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Email outbox · Admin" };
@@ -27,6 +28,7 @@ export default async function AdminEmailOutboxPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdminPage();
   const params = await searchParams;
   const status = firstParam(params.status).trim();
   const page = Number(firstParam(params.page) || "1") || 1;

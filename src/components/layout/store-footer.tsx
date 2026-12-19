@@ -7,7 +7,13 @@ import { buildWhatsAppUrl } from "@/lib/whatsapp-messages";
 import { formatPKR } from "@/lib/utils";
 import type { StoreSettings } from "@/services/settings.service";
 
-export function StoreFooter({ settings }: { settings: StoreSettings }) {
+export function StoreFooter({
+  settings,
+  isSignedIn,
+}: {
+  settings: StoreSettings;
+  isSignedIn: boolean;
+}) {
   return (
     <footer className="mt-auto border-t bg-muted/60">
       {/* Trust strip */}
@@ -49,8 +55,12 @@ export function StoreFooter({ settings }: { settings: StoreSettings }) {
             <li><Link href="/account/orders" className="hover:text-primary">Order History</Link></li>
             <li><Link href="/account/wishlist" className="hover:text-primary">Wishlist</Link></li>
             <li><Link href="/cart" className="hover:text-primary">Shopping Cart</Link></li>
-            <li><Link href="/login" className="hover:text-primary">Sign In</Link></li>
-            <li><Link href="/register" className="hover:text-primary">Create Account</Link></li>
+            {!isSignedIn && (
+              <>
+                <li><Link href="/login" className="hover:text-primary">Sign In</Link></li>
+                <li><Link href="/register" className="hover:text-primary">Create Account</Link></li>
+              </>
+            )}
           </ul>
         </nav>
 
@@ -87,7 +97,7 @@ export function StoreFooter({ settings }: { settings: StoreSettings }) {
       <div className="border-t">
         <div className="container-khd flex flex-col items-center justify-between gap-2 py-4 text-xs text-muted-foreground sm:flex-row">
           <p>© {new Date().getFullYear()} {settings.store_name}. All rights reserved.</p>
-          <p className="flex items-center gap-3">
+          <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
             <span>Cash on Delivery</span>
             <span aria-hidden="true">·</span>
             <span>7-Day Easy Returns</span>
@@ -107,8 +117,8 @@ function TrustBadge({ icon, title, desc }: { icon: React.ReactNode; title: strin
         {icon}
       </span>
       <div className="min-w-0">
-        <p className="truncate text-sm font-bold">{title}</p>
-        <p className="truncate text-xs text-muted-foreground">{desc}</p>
+        <p className="text-sm font-bold leading-tight">{title}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{desc}</p>
       </div>
     </div>
   );

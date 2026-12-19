@@ -2,7 +2,7 @@
 // exactly what the DELETE/archive endpoint does: clears the soft-delete
 // marker and returns the product to DRAFT (never auto-publish).
 import { adminGetProduct, adminRestoreProduct } from "@/services/products.service";
-import { requireAdminMfaVerified } from "@/lib/auth-guard";
+import { requireAdmin } from "@/lib/auth-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import { jsonError, jsonOk, handleRoute } from "@/lib/api";
 import {
@@ -15,7 +15,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function POST(request: Request, ctx: Ctx) {
   return handleRoute(async () => {
-    const admin = await requireAdminMfaVerified();
+    const admin = await requireAdmin();
     const limit = rateLimit(`admin-products-write:${admin.id}`, 60, 60_000);
     if (!limit.ok) {
       return jsonError(`Too many requests. Please try again in ${limit.retryAfterSec}s.`, 429, undefined, {

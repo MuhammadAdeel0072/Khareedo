@@ -21,7 +21,7 @@ Do not start UI polish while a known payment or security defect in the same area
 
 **Needs the owner's explicit approval every time** (approval for one action does not carry over to the next):
 
-- Running anything against a non-local database: `db:postgres:deploy`, `db:postgres:transfer:*`, `scripts/reset-admin-mfa.ts`, `prisma migrate resolve`, or raw SQL
+- Running anything against a non-local database: `db:postgres:deploy`, `db:postgres:transfer:*`, `scripts/admin-account.mjs --apply`, `prisma migrate resolve`, or raw SQL
 - Resetting or pushing any database schema (`db:reset`, `db:push`, `db:migrate`), even locally. `npm run test:db` is fine: it only creates disposable databases
 - Deploying, or changing hosting, proxy or Supabase configuration
 - Any real payment or refund, any call to Safepay (including the sandbox), and any change to payment settings or gates
@@ -52,7 +52,7 @@ Next.js 16 App Router (standalone output), React 19, TypeScript, Tailwind 4 + sh
 
 `src/app` (pages, route handlers) → `src/services` (business logic, transactions) → `src/lib/db.ts` (Prisma). Keep business rules in services; pure helpers live in `src/lib`.
 
-- **Databases.** The app always uses PostgreSQL via `SUPABASE_POSTGRES_URL`. `DATABASE_URL` is SQLite, for tests and local tooling only. Supabase hosts also need `SUPABASE_DB_CA_CERT`, or the app refuses to start.
+- **Databases.** The app always uses PostgreSQL via `SUPABASE_POSTGRES_URL`. `DATABASE_URL` is SQLite, for tests and local tooling only. `npm run dev` uses the Supabase database as well, so anything done in the local app, including Playwright runs, writes real data; keep both workers off in `.env.development.local`, and do not override the URL there. Supabase hosts also need `SUPABASE_DB_CA_CERT`, or the app refuses to start.
 - **Supabase is server-only.** The browser never talks to it. Storage goes through the service-role key in `src/lib/storage.ts`. Supabase Auth is not used.
 - **Background work.** `src/instrumentation.ts` starts the payment maintenance worker and the email outbox worker (60 s sweeps) inside the server process. Rate limits and worker heartbeats are in memory, so the design assumes **one long-running instance**.
 - **Email** is enqueued to the outbox after the transaction commits, never sent inline.
@@ -64,7 +64,7 @@ npm is the only package manager (`package-lock.json` is the only lockfile). `bun
 ```bash
 npm ci
 npm run db:generate:postgres && npm run db:generate   # both clients are needed before tsc or tests
-npm run dev                                           # http://localhost:3000
+npm run dev                                           # localhost:3000 and LAN; do not add -H 0.0.0.0 (breaks CSRF on localhost)
 npx tsc --noEmit
 npm run lint
 npm test                                              # unit tests (needs placeholder env vars, see §13)
@@ -105,7 +105,7 @@ Conventions: import through `@/`, except the Prisma client, which comes from `ge
 
 The target is a calm, premium, trustworthy store, reached by refining the existing design system rather than replacing it.
 
-- **Colour:** deep green brand, cream accents, defined as tokens in `src/app/globals.css`. Use tokens (`primary`, `brand-50`, `cream`, `warning`, `destructive`, `star`), not hex or Tailwind palette classes. A few admin and MFA components still use raw `amber`/`green`/`red`; do not copy them.
+- **Colour:** deep green brand, cream accents, defined as tokens in `src/app/globals.css`. Use tokens (`primary`, `brand-50`, `cream`, `warning`, `destructive`, `star`), not hex or Tailwind palette classes. A few admin components still use raw `amber`/`green`/`red`; do not copy them.
 - **Type and layout:** Plus Jakarta Sans, `container-khd` for page width, existing radius and spacing. Status colours stay limited to the four semantic tones.
 - **Theme:** light only. `.dark` tokens exist but nothing activates them.
 - **States:** every data view needs loading, empty, error and success states; every mutation needs a pending state that prevents double submission.
@@ -132,21 +132,24 @@ The target is a calm, premium, trustworthy store, reached by refining the existi
 - **Raw SQL must work on both engines.** SQLite accepts SQL that PostgreSQL rejects: comparing columns with bare `IS`, or an uncast `$n IS NULL` parameter. Both have broken production code paths before, so cover raw SQL with `test:pg`.
 - The pooler connection limit is 3 and statements time out at 30 s. Keep transactions short, and make no provider or email calls inside one.
 - Before proposing a deploy: rehearse on disposable PostgreSQL, check existing rows against new constraints, note lock impact, confirm a backup, and give the owner the read-only `migrate status` result. Then wait for approval.
-- **Migration history is not reconciled with production.** The repo cannot show what is applied there, and the docs disagree. Establish it from `migrate status` (with approval) before planning any deploy, and never "fix" history with `migrate resolve` on a guess.
+- **Migration state:** on 2026-12-19 a read-only check of the Supabase project showed all 20 repo migrations applied, none pending or failed; some docs still say otherwise. Recheck with `npm run db:postgres:status` (read-only, still needs approval) before planning any deploy, and never "fix" history with `migrate resolve` on a guess.
+- `schema.postgres.prisma` reads `DATABASE_URL` on purpose, not `SUPABASE_POSTGRES_URL`: Prisma auto-loads `.env`, so a bare `migrate reset` would otherwise hit Supabase. Use `npm run db:postgres:validate` / `db:postgres:status`, which map the variable safely.
+- On Windows, `prisma generate` fails with EPERM while a dev server has the engine DLL loaded. Stop that server; do not delete `generated/`.
 - Never apply `docs/legacy/supabase-migrations/`.
 
 ## 8. Authentication, authorization and roles
 
 Roles are `CUSTOMER` and `ADMIN`. `src/proxy.ts` does CSRF origin checks and a coarse `/admin` and `/account` gate. It is not the authorization boundary: each handler must check for itself.
 
-- Admin routes and pages: `requireAdminMfaVerified()`. Plain `requireAdmin()` is only for the MFA setup/activate/verify/status flow.
+- Admin routes: `requireAdmin()` in every handler. Admin pages: `await requireAdminPage()` as the first line of every page, because layouts do not re-run on in-app navigation. Administrators use email and password only: the owner removed MFA in December 2026. The `AdminMfa` tables and migrations stay, unused; do not drop them.
+- "Is someone signed in?" is always `getSessionUser()`, also in headers and footers. Reading the raw session shows people as signed in whose session is dead.
 - Customer routes: `requireUser()`/`getSessionUser()`, with ownership in the query so non-owners get 404.
-- The guards re-read role and MFA state from the database on every request. Never authorize from JWT claims or client input.
-- Sessions are 7-day JWTs. A password change invalidates older sessions, and MFA verification is bound to one session (`sid`). Keep both properties.
+- The guards re-read the role from the database on every request. Never authorize from JWT claims or client input.
+- Sessions are 7-day JWTs. A password change invalidates older sessions. Keep that property.
 - Admin mutations are recorded through `admin-audit.service.ts`, inside the transaction where possible.
 - Password reset, verification and login responses must not reveal whether an account exists.
 - New custom routes under `/api/auth/*` are CSRF-checked by default. Do not widen the exemptions in `src/lib/csrf.ts`.
-- Locked-out admins: `docs/ADMIN-MFA.md`. The reset script needs approval.
+- Locked-out or new admins: `docs/ADMIN-ACCOUNT.md`. Running its script with `--apply` needs approval.
 
 ## 9. Cart, checkout, orders, coupons and inventory
 
@@ -193,7 +196,7 @@ Check each change against the OWASP risks that matter here:
 - **Injection (A03):** Prisma or parameterised `$queryRaw` only; never `$queryRawUnsafe` with input. Escape user text in email HTML. Exports are XLSX/PDF with text cells; a CSV export would also need formula escaping.
 - **SSRF (A10):** any server fetch of a user- or admin-supplied URL goes through `fetchRemoteImage`/`assertPublicHttpUrl`, with manual redirects re-validated per hop, a timeout and a size cap.
 - **Uploads:** decide type from file bytes (`product-image-validation.ts`), never from the name or declared MIME type.
-- **Secrets and cookies (A02/A05):** no secret in `NEXT_PUBLIC_*`, logs or client props. Payment payloads and TOTP secrets are encrypted at rest; losing or rotating those keys makes stored data unreadable.
+- **Secrets and cookies (A02/A05):** no secret in `NEXT_PUBLIC_*`, logs or client props. Payment payloads are encrypted at rest; losing or rotating the key makes stored data unreadable.
 - **Rate limiting:** every new mutation and every expensive read needs a limit (`src/lib/rate-limit.ts`). Prefer the user ID as key once authenticated. `clientIp()` returns `"unknown"` unless `TRUSTED_PROXY_IPS` is set, so a per-IP limit alone can block all customers at once.
 - **Trusted proxy:** set `TRUSTED_PROXY_IPS` only to the real proxy, and only if it **overwrites** the forwarded headers. The app must not also be reachable directly.
 - **Logging:** no personal data, tokens or payloads. CSP is report-only; tighten it from reports, not guesses.
@@ -205,7 +208,7 @@ Check each change against the OWASP risks that matter here:
 - **Web vitals targets:** LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1. Give images `sizes`, and `priority` only above the fold.
 - **Accessibility:** WCAG 2.1 AA. Semantic elements, labelled inputs, errors tied to fields, visible focus, keyboard access, accessible names on icon buttons, about 44 px touch targets on mobile.
 - **Responsive:** design mobile first; check 320, 375, 768, 1024 and 1440 px with no horizontal scroll, including admin tables and checkout.
-- **SEO:** public pages need a unique title and description through `metadata`/`generateMetadata`. Private and token pages should be `noindex`. Missing today: sitemap, canonical URLs, product structured data, and a `robots.txt` that excludes `/admin`, `/account`, `/checkout` and `/api`.
+- **SEO:** public pages need a unique title and description through `metadata`/`generateMetadata`. Private and token pages should be `noindex`. Missing today: sitemap, canonical URLs, product structured data, and more `noindex` coverage for private pages.
 
 ## 13. Testing, debugging and quality
 
@@ -220,12 +223,7 @@ Check each change against the OWASP risks that matter here:
 
 **Test environment.** Many unit tests import `src/lib/db.ts`, which throws without `SUPABASE_POSTGRES_URL`. With no `.env`, set the same placeholders CI uses: `DATABASE_URL=file:./ci-placeholder.sqlite` and `SUPABASE_POSTGRES_URL=postgresql://ci:ci@127.0.0.1:5432/ci`. Never point tests at a real database.
 
-**Windows (the owner's machine).** Verified 2026-12-19 on unmodified `main` (38fe40e), these fail here only because of Windows paths:
-
-- `process-error-monitoring.test.ts` (2 tests): passes a `D:\\...` path to `--import`, which needs a `file://` URL
-- `integration.seed.test.ts` (4 tests): the seed guard refuses the harness's backslash path in `DATABASE_URL`
-
-Report them as known, confirm the cause is still the same, and treat any other failure as real. `npm start` uses POSIX syntax and needs Git Bash.
+**Windows (the owner's machine).** The full unit and `test:db` suites pass here, so treat any failure as real. `npm start` uses POSIX syntax and needs Git Bash.
 
 **Speed.** The full `test:db` run takes several minutes. Splitting its file list into two or three `npm run test:db -- <files>` runs in parallel is safe, because each run creates its own database. Unit tests split with `--shard=1/2` and `--shard=2/2`.
 
@@ -252,8 +250,8 @@ Follow `docs/DEPLOYMENT.md`. Deploying always needs approval. The intended model
 **Before a release:**
 
 - CI green, production build verified, migration state known and rehearsed (§7)
-- `NEXTAUTH_URL` is the HTTPS origin; `NEXTAUTH_SECRET` has at least 32 characters; `TRUSTED_PROXY_IPS`, SMTP, `SUPABASE_DB_CA_CERT`, `PAYMENT_PAYLOAD_KEY` and `ADMIN_MFA_ENCRYPTION_KEY` are set. The standalone build omits `.env`, so inject them at runtime.
-- A recent database backup exists **and a restore has been tested**, and Storage images and the two encryption keys are backed up separately
+- `NEXTAUTH_URL` is the HTTPS origin; `NEXTAUTH_SECRET` has at least 32 characters; `TRUSTED_PROXY_IPS`, SMTP, `SUPABASE_DB_CA_CERT` and `PAYMENT_PAYLOAD_KEY` are set. The standalone build omits `.env`, so inject them at runtime.
+- A recent database backup exists **and a restore has been tested**, and Storage images and the payment encryption key are backed up separately
 
 **Rollback** means redeploying the previous release against the same database. Migrations are not rolled back, so each one must work with the previous release too.
 
@@ -261,10 +259,10 @@ Follow `docs/DEPLOYMENT.md`. Deploying always needs approval. The intended model
 
 ## 16. Documentation and maintenance
 
-`docs/` is detailed but partly outdated. When a doc and the code disagree, trust the code and say so. In particular, `PAYMENT-SETTLEMENT.md`, `SAFEPAY-PHASE3-DATABASE.md`, `SAFEPAY-RESERVATIONS.md`, `DECISIONS.md` and the README's limitations section describe earlier phases. Most reliable: `CHECKOUT-LIFECYCLE.md`, `PRISMA.md`, `SQL-SAFETY.md`, `ADMIN-MFA.md`, `WORKER-HEALTH.md`, `DEPLOYMENT.md`.
+`docs/` is detailed but partly outdated. When a doc and the code disagree, trust the code and say so. In particular, `PAYMENT-SETTLEMENT.md`, `SAFEPAY-PHASE3-DATABASE.md`, `SAFEPAY-RESERVATIONS.md`, `DECISIONS.md` and the README's limitations section describe earlier phases. Most reliable: `CHECKOUT-LIFECYCLE.md`, `PRISMA.md`, `SQL-SAFETY.md`, `ADMIN-ACCOUNT.md`, `WORKER-HEALTH.md`, `DEPLOYMENT.md`.
 
 - Update the matching doc in the same change as the behaviour, and this file when a rule, command or risk changes. Remove a risk from §17 once its fix is merged and tested.
-- Many `scripts/*.sh` and `audit-*.mjs` files hardcode `/home/z/my-project` and do not run here as written.
+- `scripts/probe-prod.sh` and `verify-import-export.sh` hardcode `/home/z/my-project` and do not run here as written.
 - Use Context7 for current framework and library documentation instead of memory.
 
 **Skills.** The nine project skills in `.claude/skills/` are all about UI. `.claude` is gitignored, so they exist only on this machine.
@@ -292,7 +290,7 @@ Recheck each one against the code before acting on it, and remove it once fixed.
 4. Two genuine refunds with the same amount and provider timestamp are treated as one (`docs/PAYMENT-SETTLEMENT.md`).
 
 **Migrations and data**
-5. `20261121000000` and `20261121000001` are marked UNAPPLIED and need approval. Production's actual migration state is unknown from this repo.
+5. `20261121000000` and `20261121000001` are marked UNAPPLIED in their headers, but the Supabase project has them applied (checked 2026-12-19). The comments are stale.
 6. `20261120000006` and `20261121000001` fail if duplicate live coupon orders exist. Run the duplicate check first.
 7. Five migrations (`20261110000000`, `20261119000000`–`03`) revoke from `anon`/`authenticated` unguarded and fail on PostgreSQL without those roles; create the roles when rehearsing.
 8. Tables from the first three migrations, including User, Order and Payment, rely on `REVOKE` alone; no migration enables RLS on them.
@@ -302,7 +300,7 @@ Recheck each one against the code before acting on it, and remove it once fixed.
 **Security and operations**
 11. `npm audit` reports 8 high-severity production advisories (nodemailer 7.0.13, and dependencies of exceljs and prisma) and 2 critical ones in dev tooling, including the vite dev server. Assess whether they are reachable, then plan upgrades.
 12. Without `TRUSTED_PROXY_IPS`, all clients share one rate-limit bucket, including the Safepay webhook's 60/min.
-13. † **SSRF guard gaps.** `assertPublicHttpUrl` checks the DNS result, but `fetch` resolves the name again, so DNS rebinding can get past it. Multicast (`224.0.0.0/4`) and the NAT64/6to4 IPv6 ranges are not blocked. Only MFA-verified admins can reach it.
+13. † **SSRF guard gaps.** `assertPublicHttpUrl` checks the DNS result, but `fetch` resolves the name again, so DNS rebinding can get past it. Multicast (`224.0.0.0/4`) and the NAT64/6to4 IPv6 ranges are not blocked. Only admins can reach it.
 14. The `Caddyfile` `XTransformPort` handler proxies to any localhost port. Never use it in production.
 15. CSP is report-only.
-16. `.env.example` suggests serverless cron can call the maintenance endpoint with only a token, but the route always requires an MFA-verified admin session. With the worker off, nothing sweeps payments.
+16. `.env.example` suggests serverless cron can call the maintenance endpoint with only a token, but the route always requires an admin session. With the worker off, nothing sweeps payments.

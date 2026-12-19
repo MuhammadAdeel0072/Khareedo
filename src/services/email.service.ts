@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/site-url";
 import nodemailer from "nodemailer";
 import { safeCallbackUrl } from "@/lib/auth-client";
 
@@ -170,7 +171,7 @@ function smtpConfiguration() {
   const host = process.env.SMTP_HOST?.trim();
   const port = Number(process.env.SMTP_PORT);
   const from = process.env.SMTP_FROM?.trim();
-  const siteUrl = process.env.NEXTAUTH_URL;
+  const siteUrl = siteOrigin();
   const user = process.env.SMTP_USER;
   const password = process.env.SMTP_PASSWORD;
 
@@ -211,7 +212,7 @@ export async function sendVerificationEmail(input: {
   callbackUrl?: string;
 }) {
   const config = smtpConfiguration();
-  const siteUrl = process.env.NEXTAUTH_URL;
+  const siteUrl = siteOrigin();
   if (!siteUrl) throw new EmailDeliveryNotConfiguredError();
 
   const verificationUrl = new URL("/verify-email", siteUrl);
@@ -249,7 +250,7 @@ export async function sendPasswordResetEmail(input: {
   token: string;
 }) {
   const config = smtpConfiguration();
-  const siteUrl = process.env.NEXTAUTH_URL;
+  const siteUrl = siteOrigin();
   if (!siteUrl) throw new EmailDeliveryNotConfiguredError();
 
   const resetUrl = new URL("/reset-password", siteUrl);
@@ -311,7 +312,7 @@ export type OrderEmailInput = {
 };
 
 function orderUrl(orderId: string) {
-  const siteUrl = process.env.NEXTAUTH_URL;
+  const siteUrl = siteOrigin();
   if (!siteUrl) throw new EmailDeliveryNotConfiguredError();
   return new URL(`/account/orders/${orderId}`, siteUrl).toString();
 }

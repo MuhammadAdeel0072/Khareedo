@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Heart } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { loginHrefForCurrentPage } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
 export function WishlistHeart({
@@ -25,10 +26,12 @@ export function WishlistHeart({
   async function onToggle(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
-    if (!isSignedIn) {
+    const promptSignIn = () =>
       toast.info("Sign in to save items to your wishlist", {
-        action: { label: "Sign In", onClick: () => router.push("/login") },
+        action: { label: "Sign In", onClick: () => router.push(loginHrefForCurrentPage()) },
       });
+    if (!isSignedIn) {
+      promptSignIn();
       return;
     }
     startTransition(async () => {
@@ -38,6 +41,10 @@ export function WishlistHeart({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ productId }),
         });
+        if (res.status === 401) {
+          promptSignIn(); // the session ended after this page was loaded
+          return;
+        }
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error ?? "Could not update wishlist");
         setWished(data.added);

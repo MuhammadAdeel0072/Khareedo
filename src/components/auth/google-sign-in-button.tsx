@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,14 +12,28 @@ export function GoogleSignInButton({
   className,
   onStart,
   onError,
+  onRestore,
 }: {
   callbackUrl: string;
   disabled?: boolean;
   className?: string;
   onStart?: () => void;
   onError?: (message: string) => void;
+  onRestore?: () => void;
 }) {
   const [loading, setLoading] = useState(false);
+
+  // Pressing Back on Google's page can restore this page exactly as it was
+  // left, with the button still disabled. Make it usable again.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      setLoading(false);
+      onRestore?.();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, [onRestore]);
 
   async function startGoogleSignIn() {
     if (loading || disabled) return;

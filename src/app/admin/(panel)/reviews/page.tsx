@@ -1,13 +1,14 @@
 // Admin review moderation queue (Phase 3, Chunk 9 — D13). Reviews are
 // pre-moderated: nothing appears on the storefront until an admin approves
 // it here. URL is the single source of truth: status and page live in the
-// query string. Role + MFA are enforced by the admin panel layout.
+// query string. The admin role is enforced by the admin panel layout.
 import Link from "next/link";
 import { listReviewsForAdmin, REVIEW_STATUSES } from "@/services/reviews.service";
 import { formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ReviewModerationActions } from "@/components/admin/review-moderation-actions";
+import { requireAdminPage } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Reviews · Admin" };
@@ -21,6 +22,7 @@ export default async function AdminReviewsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdminPage();
   const params = await searchParams;
   const status = firstParam(params.status).trim();
   const page = Number(firstParam(params.page) || "1") || 1;

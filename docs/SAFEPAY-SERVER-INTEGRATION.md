@@ -166,9 +166,9 @@ NEXT_PUBLIC. No actual env file is changed or loaded by this implementation/test
 | SAFEPAY_ENVIRONMENT | Explicit sandbox or production; no fallback/custom API host |
 | SAFEPAY_MERCHANT_API_KEY | Merchant API key for the documented tracker request body |
 | SAFEPAY_SECRET_KEY | Private merchant secret for X-SFPY-MERCHANT-SECRET |
-| SAFEPAY_MERCHANT_ACCOUNT_REF | Stable internal account identity for local scoping; not a provider request field |
+| SAFEPAY_MERCHANT_ACCOUNT_REF | Optional; `khareedo-<environment>` when unset. Our own label for local scoping, not a Safepay value or request field. Changing it strands existing payments |
 | SAFEPAY_ENTRY_MODE | Explicit flex/raw after merchant profile approval |
-| SAFEPAY_SITE_ORIGIN | Trusted callback origin; HTTPS, except localhost HTTP in sandbox |
+| SAFEPAY_SITE_ORIGIN | Optional callback origin; HTTPS, except localhost HTTP in sandbox. Checkout uses the visitor's own address; webhooks, verification and sweeps do not need it |
 | SAFEPAY_RETURN_STATE_SECRET | Independent high-entropy local signing key, at least 32 printable ASCII characters |
 | SAFEPAY_TIMEOUT_MS | Local HTTP deadline, 100–30000 ms; default 10000 |
 

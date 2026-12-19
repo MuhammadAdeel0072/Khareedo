@@ -22,7 +22,7 @@ vi.mock("@/lib/auth-guard", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/auth-guard")>();
   return {
     ...actual,
-    requireAdminMfaVerified: mockRequireAdmin,
+    requireAdmin: mockRequireAdmin,
     requireUser: mockRequireUser,
   };
 });

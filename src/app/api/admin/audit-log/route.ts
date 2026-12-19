@@ -1,7 +1,7 @@
 // Admin audit-log viewer (PR-12). Read-only: lists append-only audit
-// records for MFA-verified admins, with filters and pagination. There is
+// records for admins, with filters and pagination. There is
 // deliberately no update or delete endpoint for audit records.
-import { requireAdminMfaVerified } from "@/lib/auth-guard";
+import { requireAdmin } from "@/lib/auth-guard";
 import { handleRoute, jsonError, jsonOk } from "@/lib/api";
 import { rateLimit } from "@/lib/rate-limit";
 import { listAdminAuditLogs } from "@/services/admin-audit.service";
@@ -17,7 +17,7 @@ function parseDate(value: string | null): Date | undefined {
 
 export async function GET(request: Request) {
   return handleRoute(async () => {
-    const admin = await requireAdminMfaVerified();
+    const admin = await requireAdmin();
     // V-11: per-admin read rate limit (60/min), mirroring the admin write
     // routes — a compromised admin session must not hammer this bulk read.
     const limit = rateLimit(`admin-audit-log-read:${admin.id}`, 60, 60_000);

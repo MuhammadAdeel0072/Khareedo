@@ -1,5 +1,6 @@
 // Checkout page (FR-19..22, FR-28/29).
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CheckoutFlow, type CheckoutAddress } from "@/components/checkout/checkout-flow";
 import { getCartDetails } from "@/services/cart.service";
@@ -9,6 +10,7 @@ import { getSessionUser } from "@/lib/auth-guard";
 import { mergeGuestCart } from "@/services/cart.service";
 import { withPerformanceTiming } from "@/lib/performance-timing";
 import { isSafepaySandboxSessionConfigured } from "@/lib/safepay/config";
+import { requestOrigin } from "@/lib/request-origin";
 
 export const metadata: Metadata = { title: "Checkout" };
 export const dynamic = "force-dynamic";
@@ -81,7 +83,10 @@ export default async function CheckoutPage() {
         initialEmail={user.email}
         config={{
           codEnabled: settings.cod_enabled,
-          sandboxPaymentEnabled: isSafepaySandboxSessionConfigured(),
+          sandboxPaymentEnabled: isSafepaySandboxSessionConfigured(
+            process.env,
+            requestOrigin(await headers()) ?? undefined,
+          ),
           giftWrapEnabled: settings.gift_wrap_enabled,
           giftWrapCharge: settings.gift_wrap_charge,
           giftWrapDescription: settings.gift_wrap_description,

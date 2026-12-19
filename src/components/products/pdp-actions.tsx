@@ -1,10 +1,9 @@
 "use client";
 
 // PDP purchase panel — quantity selector + Add to Cart / Buy Now.
-// Desktop (lg+): in-flow panel under the price. Mobile: sticky bottom purchase bar so the
-// primary actions stay reachable while scrolling (Daraz/Amazon pattern).
+// In-flow panel under the price on every screen size. Below lg a sticky bottom bar
+// takes over whenever that panel's buttons are scrolled out of view.
 import { useEffect, useRef, useState } from "react";
-import { Minus, Plus } from "lucide-react";
 import { AddToCartButton, BuyNowButton } from "@/components/cart/add-to-cart-button";
 import { QuantitySelector } from "@/components/products/product-gallery";
 import { formatPKR } from "@/lib/utils";
@@ -39,19 +38,10 @@ export function PdpActions({
   const effectivePrice = selected ? (selected.priceOverride ?? price) : price;
   const effectiveStock = selected ? selected.stock : stock;
   const purchaseActionsRef = useRef<HTMLDivElement>(null);
-  // True while the product section is on screen. The sticky bar shows
-  // when it is NOT — i.e. once the customer has scrolled past the
-  // in-flow actions (Phase 3, chunk 12 follow-up B). The condition used
-  // to be inverted: the bar showed while the section was visible and
-  // vanished the moment the customer scrolled past it, leaving mobile
-  // with no buy CTA. Initial true when an IntersectionObserver exists
-  // (at the top of the page the section is visible, so the bar starts
-  // hidden until the observer reports); false without one, so the bar
-  // stays visible always — the in-flow panel is hidden on mobile and
-  // the sticky bar is the only buy CTA there.
-  const [productSectionActive, setProductSectionActive] = useState(
-    () => typeof window === "undefined" || "IntersectionObserver" in window
-  );
+  // Below lg a bottom bar repeats the two buttons whenever the in-flow pair is
+  // not fully in view. It starts visible, so a phone always shows the actions:
+  // before hydration, without IntersectionObserver, and at any scroll position.
+  const [actionsInView, setActionsInView] = useState(false);
   // Phase 3, M-14: the stepper ceiling is the cart API cap (20), never above
   // available stock — the old hardcoded 10 stopped customers adding 11–20
   // units the API would have accepted. For a variant product the ceiling is
@@ -68,21 +58,21 @@ export function PdpActions({
   }
 
   useEffect(() => {
-    const section = purchaseActionsRef.current?.closest("[data-product-main]");
-    if (!section || !("IntersectionObserver" in window)) return;
+    const actions = purchaseActionsRef.current;
+    if (!actions || !("IntersectionObserver" in window)) return;
 
     const observer = new IntersectionObserver(
-      ([entry]) => setProductSectionActive(entry.isIntersecting),
-      { threshold: 0 }
+      ([entry]) => setActionsInView(entry.isIntersecting),
+      // Fully visible between the sticky header and the bottom bar.
+      { threshold: 1, rootMargin: "-180px 0px -80px 0px" }
     );
-    observer.observe(section);
+    observer.observe(actions);
     return () => observer.disconnect();
   }, []);
 
   return (
     <>
-      {/* ── lg+ in-flow panel ── */}
-      <div ref={purchaseActionsRef} className="mt-6 hidden lg:block">
+      <div className="mt-5">
         {variants.length > 0 && (
           <div className="mb-4">
             <p className="mb-2 text-sm font-medium text-muted-foreground" id="variant-label">
@@ -134,7 +124,7 @@ export function PdpActions({
             <QuantitySelector value={qty} onChange={setQty} max={max} />
           </div>
         )}
-        <div className="mt-4 grid grid-cols-2 gap-2.5">
+        <div ref={purchaseActionsRef} className={`mt-4 grid gap-2.5 ${inStock ? "grid-cols-2" : ""}`}>
           <AddToCartButton
             productId={productId}
             stock={effectiveStock}
@@ -143,93 +133,53 @@ export function PdpActions({
             size="lg"
             className="h-12 text-base"
           />
-          <BuyNowButton
-            productId={productId}
-            stock={effectiveStock}
-            quantity={qty}
-            variantId={selected?.id}
-            size="lg"
-            className="h-12 text-base"
-          />
-        </div>
-      </div>
-
-      {/* ── Mobile sticky purchase bar ──
-          Visible once the product section has scrolled out of view, so
-          the buy CTA persists while scrolling (see the state comment
-          above). */}
-      {!productSectionActive && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/90 lg:hidden">
-          {variants.length > 0 && (
-            <div className="container-khd flex gap-2 overflow-x-auto pt-2.5 pb-0" role="group" aria-label="Select variant">
-              {variants.map((v) => {
-                const isSelected = v.id === selectedId;
-                const outOfStock = v.stock <= 0;
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => selectVariant(v)}
-                    disabled={outOfStock}
-                    aria-pressed={isSelected}
-                    className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition disabled:opacity-40 ${
-                      isSelected
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-muted-foreground/30"
-                    }`}
-                  >
-                    {v.label}
-                    {outOfStock ? " — Out" : ""}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          <div className="container-khd flex items-center gap-2.5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-            {inStock && (
-              <div
-                className="inline-flex shrink-0 items-center rounded-lg border"
-                role="group"
-                aria-label="Quantity"
-              >
-                <button
-                  type="button"
-                  className="flex h-11 w-8 items-center justify-center rounded-l-lg transition hover:bg-muted disabled:opacity-40 min-[360px]:w-9"
-                  onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  disabled={qty <= 1}
-                  aria-label="Decrease quantity"
-                >
-                  <Minus className="h-4 w-4" aria-hidden="true" />
-                </button>
-                <span className="w-6 text-center text-sm font-bold tabular-nums" aria-live="polite">
-                  {qty}
-                </span>
-                <button
-                  type="button"
-                  className="flex h-11 w-8 items-center justify-center rounded-r-lg transition hover:bg-muted disabled:opacity-40 min-[360px]:w-9"
-                  onClick={() => setQty((q) => Math.min(max, q + 1))}
-                  disabled={qty >= max}
-                  aria-label="Increase quantity"
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            )}
-            <AddToCartButton
-              productId={productId}
-              stock={effectiveStock}
-              quantity={qty}
-              variantId={selected?.id}
-              className="h-11 min-w-0 flex-1 px-2 text-xs min-[360px]:px-3 min-[360px]:text-sm"
-              showIcon={false}
-            />
+          {inStock && (
             <BuyNowButton
               productId={productId}
               stock={effectiveStock}
               quantity={qty}
               variantId={selected?.id}
-              className="h-11 min-w-0 flex-1 px-2 text-xs min-[360px]:px-3 min-[360px]:text-sm"
+              size="lg"
+              className="h-12 text-base"
             />
+          )}
+        </div>
+      </div>
+
+      {!actionsInView && (
+        <div
+          data-purchase-bar
+          className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/90 lg:hidden"
+        >
+          <div className="container-khd flex items-center gap-2.5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            <div className="min-w-0 shrink-0 leading-tight">
+              <p className="text-[11px] text-muted-foreground">
+                {inStock ? `Qty ${qty}` : "Unavailable"}
+              </p>
+              <p className="text-sm font-extrabold text-primary min-[360px]:text-base">
+                {formatPKR(effectivePrice * qty)}
+              </p>
+              {selected && (
+                <p className="max-w-20 truncate text-[11px] text-muted-foreground">{selected.label}</p>
+              )}
+            </div>
+            <AddToCartButton
+              productId={productId}
+              stock={effectiveStock}
+              quantity={qty}
+              variantId={selected?.id}
+              className="h-11 min-w-0 flex-1 px-2 text-xs min-[360px]:text-sm"
+              showIcon={false}
+            />
+            {inStock && (
+              <BuyNowButton
+                productId={productId}
+                stock={effectiveStock}
+                quantity={qty}
+                variantId={selected?.id}
+                className="h-11 min-w-0 flex-1 gap-1 px-2 text-xs min-[360px]:text-sm"
+              />
+            )}
           </div>
         </div>
       )}

@@ -14,24 +14,10 @@ const mocks = vi.hoisted(() => {
       this.status = status;
     }
   }
-  class TestMfaRequiredError extends Error {
-    code: "MFA_ENROLLMENT_REQUIRED" | "MFA_VERIFICATION_REQUIRED";
-    status: number;
-    constructor(
-      code: "MFA_ENROLLMENT_REQUIRED" | "MFA_VERIFICATION_REQUIRED",
-      message: string,
-      status = 401
-    ) {
-      super(message);
-      this.code = code;
-      this.status = status;
-    }
-  }
   const prismaError = (code: string, message = "synthetic prisma error") =>
     Object.assign(new Error(message), { name: "PrismaClientKnownRequestError", code });
   return {
     TestAuthError,
-    TestMfaRequiredError,
     prismaError,
     getCartDetails: vi.fn(),
     addToCart: vi.fn(),
@@ -76,10 +62,8 @@ vi.mock("@/lib/rate-limit", () => ({
 vi.mock("@/lib/auth-guard", () => ({
   getSessionUser: mocks.getSessionUser,
   requireUser: mocks.requireUser,
-  requireAdminMfaVerified: mocks.requireAdmin,
   requireAdmin: mocks.requireAdmin,
   AuthError: mocks.TestAuthError,
-  MfaRequiredError: mocks.TestMfaRequiredError,
 }));
 vi.mock("@/lib/db", () => ({
   db: {

@@ -1,7 +1,7 @@
 // Admin: order status update via the permitted state machine (FR-41, BR-11).
 import { adminUpdateOrderStatus } from "@/services/orders.service";
 import { ORDER_STATUSES, type OrderStatus } from "@/lib/constants";
-import { requireAdminMfaVerified } from "@/lib/auth-guard";
+import { requireAdmin } from "@/lib/auth-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import { jsonError, jsonOk, handleRoute, readBoundedBodyText } from "@/lib/api";
 import { adminAuditContext } from "@/services/admin-audit.service";
@@ -10,7 +10,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, ctx: Ctx) {
   return handleRoute(async () => {
-    const admin = await requireAdminMfaVerified();
+    const admin = await requireAdmin();
     const limit = rateLimit(`admin-orders-status:${admin.id}`, 60, 60_000);
     if (!limit.ok) {
       return jsonError(`Too many requests. Please try again in ${limit.retryAfterSec}s.`, 429, undefined, {

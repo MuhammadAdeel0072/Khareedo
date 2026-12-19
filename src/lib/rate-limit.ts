@@ -1,7 +1,7 @@
 // Simple in-memory rate limiter for sensitive operations (NFR-16).
 // Sandbox scope: per-instance memory. Production note: swap for Redis/Upstash
 // behind the same interface when running multiple instances.
-import { isTrustedProxyConfigured } from "@/lib/trusted-proxy";
+import { isTrustedProxyConfigured, isValidIpAddress, isVercelPlatform } from "@/lib/trusted-proxy";
 
 interface Bucket {
   count: number;
@@ -91,6 +91,17 @@ function readHeader(headers: HeaderSource, name: string): string | null {
  */
 export function clientIp(headers: HeaderSource): string {
   if (!isTrustedProxyConfigured()) return "unknown";
+  if (isVercelPlatform()) {
+    // Vercel overwrites X-Forwarded-For (anti-spoofing) and sets X-Real-IP /
+    // X-Vercel-Forwarded-For to the same platform-computed client IP.
+    // Prefer the platform headers; accept only a single valid IP so a
+    // malformed/multi-value header can never mint a fresh rate-limit bucket.
+    for (const name of ["x-vercel-forwarded-for", "x-real-ip", "x-forwarded-for"]) {
+      const value = readHeader(headers, name)?.split(",")[0]?.trim();
+      if (value && isValidIpAddress(value)) return value;
+    }
+    return "unknown";
+  }
   return (
     readHeader(headers, "x-forwarded-for")?.split(",")[0]?.trim() ||
     readHeader(headers, "x-real-ip")?.trim() ||

@@ -1,6 +1,6 @@
 // Admin refund status — read-only view of one refund ledger operation.
 import { db } from "@/lib/db";
-import { requireAdminMfaVerified, AuthError } from "@/lib/auth-guard";
+import { requireAdmin, AuthError } from "@/lib/auth-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import { jsonOk, handleRoute } from "@/lib/api";
 import { createPaymentRefundService, REFUND_SERVICE_OPTIONS } from "@/services/payment-refund.service";
@@ -13,7 +13,7 @@ export async function GET(_request: Request, ctx: { params: Promise<{ id: string
   // becomes a JSON 500 instead of Next.js's default HTML 500 page.
   return handleRoute(async () => {
   try {
-    const user = await requireAdminMfaVerified();
+    const user = await requireAdmin();
     const limit = rateLimit(`payments-refunds-status:${user.id}`, 60, 60_000);
     if (!limit.ok) {
       return Response.json({ ok: false, code: "RATE_LIMITED",

@@ -20,9 +20,6 @@ const mocks = vi.hoisted(() => ({
     email: "admin@example.invalid",
     name: "Test Admin",
     role: "ADMIN",
-    mfaEnabledAt: new Date("2026-11-19T00:00:00.000Z"),
-    mfaLastVerifiedAt: new Date("2026-11-19T00:00:00.000Z"),
-    mfaLastVerifiedSessionId: "session-aaa",
     sessionSid: "session-aaa",
   },
   requireAdmin: vi.fn(),
@@ -47,17 +44,7 @@ vi.mock("@/lib/auth-guard", () => ({
       super(message);
     }
   },
-  MfaRequiredError: class MfaRequiredError extends Error {
-    constructor(
-      public code: string,
-      message: string,
-      public status: number,
-    ) {
-      super(message);
-    }
-  },
   requireAdmin: mocks.requireAdmin,
-  requireAdminMfaVerified: mocks.requireAdmin,
 }));
 vi.mock("@supabase/supabase-js", () => ({
   createClient: vi.fn(() => ({

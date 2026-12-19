@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => {
   return {
     TestSafepayConfigurationError,
     config: { environment: "sandbox", merchantAccountRef: "synthetic-account" },
-    loadSafepayConfig: vi.fn(),
+    loadSafepayApiOnlyConfig: vi.fn(),
     loadSafepayWebhookSecret: vi.fn(),
     loadPaymentPayloadVaultKeys: vi.fn(),
     db: { $transaction: vi.fn() },
@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/safepay/config", () => ({
-  loadSafepayConfig: mocks.loadSafepayConfig,
+  loadSafepayApiOnlyConfig: mocks.loadSafepayApiOnlyConfig,
   loadSafepayWebhookSecret: mocks.loadSafepayWebhookSecret,
   SafepayConfigurationError: mocks.TestSafepayConfigurationError,
 }));
@@ -41,7 +41,7 @@ function request(overrides: { body?: Buffer | null; signature?: string } = {}) {
 describe("Safepay webhook delivery route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.loadSafepayConfig.mockReturnValue(mocks.config);
+    mocks.loadSafepayApiOnlyConfig.mockReturnValue(mocks.config);
     mocks.loadSafepayWebhookSecret.mockReturnValue("synthetic-webhook-secret-0123456789abcdef");
     mocks.loadPaymentPayloadVaultKeys.mockReturnValue({
       activeKeyId: "primary", keyRing: new Map([["primary", new Uint8Array(32)]]),
@@ -72,7 +72,7 @@ describe("Safepay webhook delivery route", () => {
   it("sends 503 when unconfigured so deliveries stay in the provider retry queue", async () => {
     mocks.loadSafepayWebhookSecret.mockReturnValue(null);
     expect((await POST(request())).status).toBe(503);
-    mocks.loadSafepayConfig.mockImplementation(() => { throw new mocks.TestSafepayConfigurationError(); });
+    mocks.loadSafepayApiOnlyConfig.mockImplementation(() => { throw new mocks.TestSafepayConfigurationError(); });
     expect((await POST(request())).status).toBe(503);
   });
 

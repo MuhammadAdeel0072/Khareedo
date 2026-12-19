@@ -2,12 +2,27 @@
 
 ## Google sign-in
 
-Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the server environment.
-In Google Cloud Console, configure the authorized redirect URI to match the
-deployment's `NEXTAUTH_URL`:
+Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the server environment and
+restart the server. The button is hidden until both are set. In Google Cloud
+Console, create an OAuth client of type *Web application* and set the authorized
+redirect URI to match the deployment's `NEXTAUTH_URL` exactly:
 
 - Local development: `http://localhost:3000/api/auth/callback/google`
 - Production: `https://<your-domain>/api/auth/callback/google`
+
+Google accepts plain HTTP only for localhost and never accepts a raw IP address,
+so Google sign-in cannot work through a LAN address such as
+`http://192.168.x.x:3000`. To test it locally, set `NEXTAUTH_URL` to
+`http://localhost:3000` and open the site at that same address: the state and
+PKCE cookies belong to the host where sign-in started. If
+`.env.development.local` sets `NEXTAUTH_URL`, it overrides `.env` for
+`npm run dev`.
+
+Failures return to `/login` with the original destination kept and one of these
+codes: `OAuthAccountNotLinked`, `GoogleEmailNotVerified`, `GoogleSignInFailed`
+(unexpected error; details are in the server log only) or a NextAuth code such
+as `OAuthCallback` (cancelled). The flow is covered by
+`tests/unit/integration.google-auth.test.ts`, which uses a fake provider.
 
 Google identities are linked by the verified provider account ID, not by email
 address. If an email/password account already uses a Google email, sign in with

@@ -1,7 +1,7 @@
 // Admin: inventory update (FR-40, FR-46 — validated, never negative).
 import { adminUpdateInventory } from "@/services/inventory.service";
 import { inventoryUpdateSchema } from "@/lib/validation";
-import { requireAdminMfaVerified } from "@/lib/auth-guard";
+import { requireAdmin } from "@/lib/auth-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import { jsonError, jsonOk, handleRoute, parseBody } from "@/lib/api";
 import {
@@ -12,7 +12,7 @@ import {
 
 export async function PUT(request: Request) {
   return handleRoute(async () => {
-    const admin = await requireAdminMfaVerified();
+    const admin = await requireAdmin();
     const limit = rateLimit(`admin-inventory-write:${admin.id}`, 60, 60_000);
     if (!limit.ok) {
       return jsonError(`Too many requests. Please try again in ${limit.retryAfterSec}s.`, 429, undefined, {

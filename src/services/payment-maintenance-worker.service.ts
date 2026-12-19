@@ -29,7 +29,7 @@ import {
 const DEFAULT_INTERVAL_MS = 60_000;
 const MIN_INTERVAL_MS = 15_000;
 const DEFAULT_INITIAL_DELAY_MS = 15_000;
-const SWEEP_PLAN: Array<{ action: MaintenanceAction; batch: number }> = [
+export const PAYMENT_MAINTENANCE_SWEEP_PLAN: Array<{ action: MaintenanceAction; batch: number }> = [
   // M-26: verify payments expiring soon BEFORE expiring anything, so a
   // capture is settled while settlement is still possible.
   { action: "verify_expiring_payments", batch: 10 },
@@ -68,7 +68,7 @@ export function createPaymentMaintenanceWorker(runner: {
     running = true;
     recordSweepStarted();
     try {
-      for (const step of SWEEP_PLAN) {
+      for (const step of PAYMENT_MAINTENANCE_SWEEP_PLAN) {
         if (suspended) break;
         const result = await runner.run(step.action, step.batch);
         if ("blocked" in result) {

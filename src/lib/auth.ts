@@ -12,8 +12,13 @@ import { db } from "@/lib/db";
 import { findUserByEmail } from "@/services/auth-users.service";
 import { verifyEmailTokenForLogin } from "@/services/email-verification.service";
 import { ADMIN_AUDIT_ACTIONS, recordAdminAuditBestEffort } from "@/services/admin-audit.service";
+import { captureError } from "@/lib/error-monitoring";
 import { encodeSessionToken } from "@/lib/session-token";
-import { isHttpsDeployment } from "@/lib/site-url";
+import {
+  isHttpsDeployment,
+  normaliseNextAuthUrlEnv,
+  siteOrigin,
+} from "@/lib/site-url";
 import { clientIp } from "@/lib/rate-limit";
 import {
   LOGIN_RATE_LIMIT_ERROR,
@@ -22,10 +27,24 @@ import {
   recordLoginFailure,
 } from "@/lib/login-rate-limit";
 
+// NextAuth reads NEXTAUTH_URL directly to build OAuth redirect URIs. On
+// Vercel, a localhost value copied from a local .env would send the Google
+// callback to http://localhost:3000/... and sign-in could never complete
+// on Preview/Production, so rewrite it to the platform origin at load.
+// Pinned non-localhost origins and local dev are untouched.
+normaliseNextAuthUrlEnv();
+
 const googleId = process.env.GOOGLE_CLIENT_ID;
 const googleSecret = process.env.GOOGLE_CLIENT_SECRET;
 const googleEnabled = Boolean(googleId && googleSecret);
 const SLOW_AUTH_OPERATION_THRESHOLD_MS = 1_000;
+
+// Google sign-in failures go through NextAuth's own sign-in route instead of
+// straight to /login: that route adds the pending callbackUrl, so a customer
+// who came from checkout keeps that destination.
+function googleSignInError(code: string): string {
+  return `/api/auth/signin?error=${code}`;
+}
 
 async function timeGoogleAuthOperation<T>(
   operation: string,
@@ -102,7 +121,13 @@ if (process.env.NODE_ENV === "production") {
     }
   } else if (
     process.env.NEXT_PHASE !== "phase-production-build" &&
-    process.env.KHAREEDO_ALLOW_MISSING_NEXTAUTH_URL !== "1"
+    process.env.KHAREEDO_ALLOW_MISSING_NEXTAUTH_URL !== "1" &&
+    // On Vercel the platform origin (VERCEL_PROJECT_PRODUCTION_URL /
+    // VERCEL_BRANCH_URL / VERCEL_URL) is always HTTPS and siteOrigin() /
+    // isHttpsDeployment() derive Secure cookies from it, so an unset
+    // NEXTAUTH_URL is safe there. Pinning NEXTAUTH_URL is still recommended
+    // for production (custom domain).
+    !siteOrigin()
   ) {
     throw new Error(
       "KHAREEDO CONFIG ERROR: NEXTAUTH_URL is not set in production. " +
@@ -177,6 +202,10 @@ if (googleEnabled) {
     GoogleProvider({
       clientId: googleId as string,
       clientSecret: googleSecret as string,
+      // Always show the account chooser. Without it Google silently reuses a
+      // single signed-in account, so retrying after "this email already has
+      // an account" could never pick a different one.
+      authorization: { params: { prompt: "select_account" } },
     })
   );
 }
@@ -224,7 +253,7 @@ export const authOptions: NextAuthOptions = {
         const googleProfile = profile as (typeof profile & { email_verified?: boolean }) | undefined;
         const email = user.email?.trim().toLowerCase();
         if (!email || googleProfile?.email_verified !== true) {
-          return "/login?error=GoogleEmailNotVerified";
+          return googleSignInError("GoogleEmailNotVerified");
         }
 
         const providerAccountId = account.providerAccountId;
@@ -252,7 +281,7 @@ export const authOptions: NextAuthOptions = {
           "existing-user-lookup",
           () => findUserByEmail(email)
         );
-        if (matchingUser) return "/login?error=OAuthAccountNotLinked";
+        if (matchingUser) return googleSignInError("OAuthAccountNotLinked");
 
         try {
           const localUser = await timeGoogleAuthOperation(
@@ -298,11 +327,16 @@ export const authOptions: NextAuthOptions = {
                 include: { user: true },
               })
           );
-          if (!racedAccount) return "/login?error=OAuthAccountNotLinked";
+          if (!racedAccount) return googleSignInError("OAuthAccountNotLinked");
           user.id = racedAccount.user.id;
           user.role = racedAccount.user.role;
           return true;
         }
+      } catch (error) {
+        // NextAuth copies a thrown error's message into the redirect URL, so
+        // report it here and send the browser a generic code instead.
+        captureError(error, { operation: "google-sign-in" });
+        return googleSignInError("GoogleSignInFailed");
       } finally {
         const durationMs = Math.round(performance.now() - callbackStartedAt);
         if (durationMs >= SLOW_AUTH_OPERATION_THRESHOLD_MS) {
@@ -316,19 +350,6 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.role = user.role ?? "CUSTOMER";
         token.sub = user.id;
-        // Session identifier (Phase 2, area B — M-4). Minted ONCE at
-        // sign-in and carried unchanged afterwards. It must NOT be minted
-        // here on every call: the guard binds an MFA verification to the
-        // session that performed it, so the id has to be stable for the
-        // session's whole lifetime. Why a custom `sid` claim and not the
-        // standard `jti`: NextAuth's encoder stamps a fresh random `jti`
-        // on EVERY encode, so any `jti` set here would be silently
-        // overwritten. `sid` survives re-encoding (PR-25's custom encoder
-        // preserves every claim), so it is stable across /api/auth/session
-        // refreshes. Sessions issued before this change carry no `sid`;
-        // the guard fails closed for them and the admin re-verifies once
-        // after signing in again.
-        token.sid = randomUUID();
       }
       return token;
     },
@@ -341,9 +362,6 @@ export const authOptions: NextAuthOptions = {
       // issued before a password change (PR-09). NextAuth v4 JWTs are not
       // revocable, so this is how a reset signs out existing sessions.
       if (typeof token.iat === "number") session.iat = token.iat;
-      // Expose the session id so the MFA guard can bind a verification to
-      // this exact session (Phase 2, area B). Absent on pre-change tokens.
-      if (typeof token.sid === "string") session.sid = token.sid;
       return session;
     },
   },

@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { listProducts, getCatalogueBrands, getCatalogueMaxPrice, type ProductListItem } from "@/services/products.service";
 import { getCategoriesWithCounts, getCategoryBySlug } from "@/services/categories.service";
 import { getWishlistProductIds } from "@/services/wishlist.service";
-import { getRequestSession, getSessionUser } from "@/lib/auth-guard";
+import { getSessionUser } from "@/lib/auth-guard";
 import {
   Breadcrumb,
   BreadcrumbItem,

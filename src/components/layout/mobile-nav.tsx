@@ -40,7 +40,12 @@ export function MobileNav() {
   const pathname = usePathname();
 
   // Product detail and cart pages render dedicated sticky action bars instead.
-  if (pathname.startsWith("/product/") || pathname.startsWith("/cart")) return null;
+  // Reserve the same space here, after the footer, so the bar never covers it.
+  if (pathname.startsWith("/product/") || pathname.startsWith("/cart")) {
+    return (
+      <div className="h-[calc(4.5rem+env(safe-area-inset-bottom))] lg:hidden" aria-hidden="true" />
+    );
+  }
 
   return (
     <>

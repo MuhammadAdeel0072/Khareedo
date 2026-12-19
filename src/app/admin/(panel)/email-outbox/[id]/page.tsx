@@ -1,6 +1,6 @@
 // Admin email-outbox detail (Phase 3 Chunk 7, H-15). One row: type,
 // recipient, status, attempts, last error, next attempt, age — and a retry
-// action for FAILED rows. Role + MFA are enforced by the admin panel layout.
+// action for FAILED rows. The admin role is enforced by the admin panel layout.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getEmailOutboxEntry, emailOutboxOrderReference, emailOutboxTypeLabel } from "@/services/email-outbox.service";
@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmailOutboxRetryButton } from "@/components/admin/email-outbox-retry-button";
+import { requireAdminPage } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Email outbox entry · Admin" };
@@ -17,6 +18,7 @@ export default async function AdminEmailOutboxDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireAdminPage();
   const { id } = await params;
   const entry = await getEmailOutboxEntry(id);
   if (!entry) notFound();

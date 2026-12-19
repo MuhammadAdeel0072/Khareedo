@@ -201,16 +201,12 @@ test.describe("registered customer journey", () => {
   });
 });
 
-// Admin MFA verify is rate-limited (5/15min per admin), so the admin tests
-// share ONE MFA-verified session: beforeAll signs in once (enrolling MFA on
-// first use) and saves the storage state; each admin test reuses it.
+// The admin tests share one session: beforeAll signs in once and saves the
+// storage state; each admin test reuses it.
 test.describe("admin journey", () => {
   test.use({ storageState: ADMIN_STORAGE_STATE });
 
   test.beforeAll(async ({ browser }) => {
-    // Enrollment + verify can take a while when the sibling worker is
-    // enrolling first (30s shared-secret poll); give the hook room.
-    test.setTimeout(180_000);
     await ensureAdminSession(browser);
   });
 

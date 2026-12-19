@@ -1,5 +1,5 @@
 // Admin audit-log viewer (PR-12). Append-only record of security-relevant
-// admin actions (MFA lifecycle, product/category/inventory/order/refund/
+// admin actions (product/category/inventory/order/refund/
 // payment/settings changes, exports). URL is the single source of truth:
 // action, targetType and page all live in the query string. Read-only:
 // there is no way to edit or delete a record from this page or any API.
@@ -9,6 +9,7 @@ import { formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { requireAdminPage } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Audit log · Admin" };
@@ -22,6 +23,7 @@ export default async function AdminAuditLogPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdminPage();
   const params = await searchParams;
   const action = firstParam(params.action).trim();
   const targetType = firstParam(params.targetType).trim();

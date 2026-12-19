@@ -1,0 +1,40 @@
+# Files the Vercel CLI must not upload.
+# The CLI does not read .gitignore, and its built-in ignore list covers
+# .env.local but not .env. Anything secret or machine-specific that is
+# gitignored has to be repeated here. Do not add "!" exceptions.
+
+# Environment files: Vercel gets its values from the project settings. An
+# uploaded .env is loaded by `next build` and brings local-only values
+# (such as the Windows SUPABASE_DB_CA_CERT path) into the build.
+.env*
+
+# Certificates and keys: Vercel uses SUPABASE_DB_CA_CERT_PEM instead.
+/certs
+*.crt
+*.pem
+*.key
+
+# Local databases and dumps
+/backups
+/db
+*.db
+*.db-journal
+*.dump
+*.manual-backup
+
+# Local tooling and output
+/.claude
+/.playwright-mcp
+/test-results
+/tool-results
+*.log
+*.tsbuildinfo
+
+# generated/ is deliberately NOT listed: the build regenerates BOTH Prisma
+# clients (SQLite types are needed to type-check src/lib/seed.ts + tests on
+# fresh Git clones, where generated/ does not exist).
+
+# Vercel / build output
+/.vercel
+/node_modules
+/.next
