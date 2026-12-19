@@ -204,6 +204,23 @@ describe("local secrets stay out of deployments", () => {
   it.each([".env*", "*.crt", "*.pem", "*.key", "/certs/"])(".gitignore excludes %s", (rule) => {
     expect(lines(".gitignore")).toContain(rule);
   });
+  it("the build generates BOTH Prisma clients before type-checking", () => {
+    // Fresh Git clones (Vercel) have no generated/ directory: next build
+    // type-checks src/lib/seed.ts + tests, which import the SQLite client
+    // types, so generating only the PostgreSQL client fails TS2307.
+    const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+    expect(pkg.scripts.build).toContain("npm run db:generate &&");
+    expect(pkg.scripts.build).toContain("npm run db:generate:postgres &&");
+    expect(pkg.scripts.build.indexOf("db:generate")).toBeLessThan(
+      pkg.scripts.build.indexOf("next build")
+    );
+  });
+  it.each(["/.vercel", "/node_modules", "/.next", "*.db", "*.dump"])(
+    ".vercelignore excludes %s",
+    (rule) => {
+      expect(lines(".vercelignore")).toContain(rule);
+    }
+  );
   it("the build does not trace env files or certificates into server output", async () => {
     const { default: config } = await import("../../next.config");
     const excluded = config.outputFileTracingExcludes?.["/*"] ?? [];

@@ -30,6 +30,11 @@
 *.log
 *.tsbuildinfo
 
-# generated/ is deliberately NOT listed: the build only regenerates the
-# PostgreSQL client, while src/lib/seed.ts also needs the SQLite client to
-# type-check.
+# generated/ is deliberately NOT listed: the build regenerates BOTH Prisma
+# clients (SQLite types are needed to type-check src/lib/seed.ts + tests on
+# fresh Git clones, where generated/ does not exist).
+
+# Vercel / build output
+/.vercel
+/node_modules
+/.next
