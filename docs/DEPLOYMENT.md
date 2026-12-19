@@ -38,7 +38,13 @@ Platform behaviour implemented in code:
 - **Database TLS:** set `SUPABASE_DB_CA_CERT_PEM` to the Supabase CA PEM
   content (Dashboard → Database Settings → SSL Configuration). It is
   materialised to a private temp file; verification stays `verify-full`.
-  `SUPABASE_DB_CA_CERT` (file path) remains for Windows/VPS.
+  `SUPABASE_DB_CA_CERT` (file path) remains for Windows/VPS and is ignored on
+  Vercel, so without the PEM variable the build stops with an error naming it.
+- **Do not import a local `.env` into Vercel.** It contains machine-specific
+  values (`SUPABASE_DB_CA_CERT`, a localhost `NEXTAUTH_URL`). The Vercel CLI
+  does not read `.gitignore` and uploads `.env` by default; `.vercelignore`
+  excludes env files, certificates and database dumps. Keep it in step with
+  `.gitignore`.
 - **Pooling:** use the Supabase **transaction pooler** (port 6543) in
   `SUPABASE_POSTGRES_URL` on Vercel. Code defaults `connection_limit=1` per
   function instance and adds `pgbouncer=true` on :6543 (explicit URL params
@@ -85,7 +91,7 @@ pair, Safepay sandbox set (`SAFEPAY_ENVIRONMENT=sandbox`,
 `SUPABASE_SERVICE_ROLE_KEY` (secret) for storage. Production only:
 `CRON_SECRET` (secret, ≥16). Development: local `.env` equivalents.
 Never set on Vercel: `TRUSTED_PROXY_IPS` (unneeded), escape hatches,
-`DATABASE_URL`, seed vars, `VERCEL*` system vars manually.
+`DATABASE_URL`, `SUPABASE_DB_CA_CERT`, seed vars, `VERCEL*` system vars manually.
 
 ## Database
 

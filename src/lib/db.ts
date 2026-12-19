@@ -1,12 +1,13 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { createHash } from "node:crypto";
+import { X509Certificate } from "node:crypto";
 import { PrismaClient as PostgresPrismaClient } from "../../generated/postgres-client";
 import {
   getPerformanceContext,
   isDebugLoggingEnabled,
 } from "@/lib/performance-timing";
+import { isVercelPlatform } from "@/lib/trusted-proxy";
 
 type PrismaClient = ReturnType<typeof createPrismaClient>;
 
@@ -31,6 +32,19 @@ const SLOW_DATABASE_OPERATION_THRESHOLD_MS = 1_000;
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
+
+// One temp file per PEM value and process (postgresConnectionUrl can run more
+// than once).
+const materialisedCaPaths = new Map<string, string>();
+
+/**
+ * True on Vercel's own build and function machines. `vercel env pull` and
+ * `vercel dev` set VERCEL_ENV=development on a developer's computer, where the
+ * local certificate file does exist.
+ */
+function isVercelHosted(): boolean {
+  return isVercelPlatform() && process.env.VERCEL_ENV !== "development";
+}
 
 /**
  * Normalise + validate PEM content from an env var and write it to a private
@@ -57,9 +71,20 @@ export function materialiseCaPem(raw: string): string {
   if (!/^[A-Za-z0-9+/=]+$/.test(body) || body.length < 100) {
     throw new Error("SUPABASE_DB_CA_CERT_PEM certificate body is not valid base64 PEM content.");
   }
-  const name = `khareedo-supabase-ca-${createHash("sha256").update(trimmed).digest("hex").slice(0, 16)}.pem`;
-  const caPath = join(tmpdir(), name);
-  writeFileSync(caPath, `${trimmed}\n`, { mode: 0o600 });
+  try {
+    new X509Certificate(trimmed);
+  } catch {
+    // A truncated or altered paste would otherwise surface much later as an
+    // opaque TLS error from the database engine.
+    throw new Error("SUPABASE_DB_CA_CERT_PEM could not be parsed as an X.509 certificate. Paste it again in full.");
+  }
+  const existing = materialisedCaPaths.get(trimmed);
+  if (existing && existsSync(existing)) return existing;
+  // mkdtemp gives a fresh 0700 directory, so nobody else can pre-create or
+  // replace the trust anchor, and parallel build workers never share a file.
+  const caPath = join(mkdtempSync(join(tmpdir(), "khareedo-supabase-ca-")), "ca.pem");
+  writeFileSync(caPath, `${trimmed}\n`, { mode: 0o600, flag: "wx" });
+  materialisedCaPaths.set(trimmed, caPath);
   return caPath;
 }
 
@@ -153,10 +178,20 @@ export function postgresConnectionUrl(): string {
   //    where no local cert file exists). Prisma's engine takes sslrootcert as
   //    a FILE path, so the validated PEM is materialised to a private temp
   //    file (0600) and that path is used. TLS stays verify-full.
-  // 2. SUPABASE_DB_CA_CERT — local file path (Windows/VPS).
+  // 2. SUPABASE_DB_CA_CERT — local file path (Windows/VPS). Ignored on Vercel:
+  //    a path from another machine can never exist there, and resolve() on
+  //    Linux turns "D:\\..." into "<cwd>/D:\\...", a misleading ENOENT.
   const caPemRaw = process.env.SUPABASE_DB_CA_CERT_PEM;
-  const caCertificate = process.env.SUPABASE_DB_CA_CERT;
+  const onVercel = isVercelHosted();
+  const caCertificate = onVercel ? undefined : process.env.SUPABASE_DB_CA_CERT;
   if (isSupabaseHost && !caPemRaw && !caCertificate) {
+    if (onVercel) {
+      throw new Error(
+        "SUPABASE_DB_CA_CERT_PEM is required on Vercel when connecting to a Supabase host. " +
+          "Add it to the Vercel project's environment variables with the CA certificate content. " +
+          "SUPABASE_DB_CA_CERT is a file path on another machine and is ignored on Vercel."
+      );
+    }
     throw new Error(
       "SUPABASE_DB_CA_CERT_PEM (or SUPABASE_DB_CA_CERT) is required when connecting to a Supabase host. " +
         "Supabase Postgres presents a certificate signed by Supabase's private CA, " +

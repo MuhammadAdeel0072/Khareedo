@@ -91,7 +91,10 @@ const nextConfig: NextConfig = {
   },
   outputFileTracingExcludes: {
     "/*": [
-      "./.env",
+      // The generated Prisma client probes process.cwd(), which makes the
+      // tracer include the whole project. Keep secrets and certificates out.
+      "./.env*",
+      "./certs/**",
       "./backups/**",
       "./db/**",
       "./docs/**",
