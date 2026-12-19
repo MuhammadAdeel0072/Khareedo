@@ -14,7 +14,11 @@ import { verifyEmailTokenForLogin } from "@/services/email-verification.service"
 import { ADMIN_AUDIT_ACTIONS, recordAdminAuditBestEffort } from "@/services/admin-audit.service";
 import { captureError } from "@/lib/error-monitoring";
 import { encodeSessionToken } from "@/lib/session-token";
-import { isHttpsDeployment, siteOrigin } from "@/lib/site-url";
+import {
+  isHttpsDeployment,
+  normaliseNextAuthUrlEnv,
+  siteOrigin,
+} from "@/lib/site-url";
 import { clientIp } from "@/lib/rate-limit";
 import {
   LOGIN_RATE_LIMIT_ERROR,
@@ -22,6 +26,13 @@ import {
   isLoginRateLimited,
   recordLoginFailure,
 } from "@/lib/login-rate-limit";
+
+// NextAuth reads NEXTAUTH_URL directly to build OAuth redirect URIs. On
+// Vercel, a localhost value copied from a local .env would send the Google
+// callback to http://localhost:3000/... and sign-in could never complete
+// on Preview/Production, so rewrite it to the platform origin at load.
+// Pinned non-localhost origins and local dev are untouched.
+normaliseNextAuthUrlEnv();
 
 const googleId = process.env.GOOGLE_CLIENT_ID;
 const googleSecret = process.env.GOOGLE_CLIENT_SECRET;
