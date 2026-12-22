@@ -163,30 +163,34 @@ export async function listProducts(filters: ProductFilters) {
     category: { isActive: true },
   };
 
-  if (filters.q) {
-    // Token-AND search: every word must match somewhere (name/description/
-    // brand/tags/category), so "Luxury Handbag" finds a product whose name
-    // holds one word and category/tags the other, instead of requiring the
-    // exact phrase in a single field. Single-word behaviour is unchanged
-    // (perfume still matches the whole Perfumes category via category name).
-    const tokens = filters.q.trim().toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0, 6);
-    if (tokens.length > 0) {
-      where.AND = tokens.map((token) => {
-        const singular = token.length > 3 && token.endsWith("s") ? token.slice(0, -1) : token;
-        const variants = [...new Set([token, singular])];
-        return {
-          OR: variants.flatMap((v) => [
-            { name: containsQuery(v) },
-            { description: containsQuery(v) },
-            { brand: containsQuery(v) },
-            { tags: containsQuery(v) },
-            { category: { name: containsQuery(v) } },
-            { category: { slug: containsQuery(v) } },
-            { category: { parent: { name: containsQuery(v) } } },
-          ]),
-        };
-      });
-    }
+  // Token search: every word must match somewhere (name/description/brand/
+  // tags/category), so "Luxury Handbag" finds a product whose name holds one
+  // word and category/tags the other, instead of requiring the exact phrase
+  // in a single field. Single-word behaviour is unchanged (perfume still
+  // matches the whole Perfumes category via category name). If the strict
+  // AND matches nothing (one word is a typo / absent from catalogue data),
+  // listProducts falls back to any-token matching below rather than showing
+  // an empty shop for a query whose other words clearly match products.
+  const searchTokens = filters.q
+    ? filters.q.trim().toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0, 6)
+    : [];
+  const tokenClause = (token: string): Prisma.ProductWhereInput => {
+    const singular = token.length > 3 && token.endsWith("s") ? token.slice(0, -1) : token;
+    const variants = [...new Set([token, singular])];
+    return {
+      OR: variants.flatMap((v) => [
+        { name: containsQuery(v) },
+        { description: containsQuery(v) },
+        { brand: containsQuery(v) },
+        { tags: containsQuery(v) },
+        { category: { name: containsQuery(v) } },
+        { category: { slug: containsQuery(v) } },
+        { category: { parent: { name: containsQuery(v) } } },
+      ]),
+    };
+  };
+  if (searchTokens.length > 0) {
+    where.AND = searchTokens.map(tokenClause);
   }
   if (filters.category) {
     // A parent category matches products in all of its descendants, at any
@@ -222,7 +226,13 @@ export async function listProducts(filters: ProductFilters) {
             ? [{ createdAt: "desc" }]
             : [{ isFeatured: "desc" }, { createdAt: "desc" }];
 
-  const total = await db.product.count({ where });
+  let total = await db.product.count({ where });
+  if (total === 0 && searchTokens.length > 1) {
+    // Any-token fallback: "Luxury Handbag" must still surface handbags even
+    // if "luxury" appears in no searchable field of the live catalogue row.
+    where.AND = [{ OR: searchTokens.map(tokenClause) }];
+    total = await db.product.count({ where });
+  }
   const pages = Math.ceil(total / perPage);
   const clampedPage = Math.min(page, Math.max(1, pages));
   let rows: ListRow[];

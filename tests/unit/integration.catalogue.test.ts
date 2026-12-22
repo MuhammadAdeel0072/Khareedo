@@ -623,6 +623,24 @@ describe.skipIf(process.env.KHAREEDO_DISPOSABLE_SQLITE_TEST !== "1")("catalogue 
     expect(single.items.some((p) => p.id === other.id)).toBe(true);
   });
 
+  it("finds Luxury Leather Handbag for the exact live query 'Luxury Handbag'", async () => {
+    const bags = await category({ name: "Bags", slug: `bags-${randomUUID()}` });
+    const item = await product({ categoryId: bags.id, name: "Luxury Leather Handbag" });
+    const phrase = await listProducts({ q: "Luxury Handbag" });
+    expect(phrase.items.some((p) => p.id === item.id)).toBe(true);
+    const single = await listProducts({ q: "handbag" });
+    expect(single.items.some((p) => p.id === item.id)).toBe(true);
+  });
+
+  it("falls back to any-token search when one query word matches nothing", async () => {
+    const bags = await category({ name: "Bags", slug: `bags-${randomUUID()}` });
+    const item = await product({ categoryId: bags.id, name: "Zqx Leather Handbag" });
+    // "luxury" appears in no field of this row, so strict token-AND is empty;
+    // the shop must still surface the handbag instead of 0 products.
+    const result = await listProducts({ q: "Luxury Zqx" });
+    expect(result.items.some((p) => p.id === item.id)).toBe(true);
+  });
+
   it("filters the admin list by status and category", async () => {    const catA = await category();
     const catB = await category();
     const archived = await product({ categoryId: catA.id });
