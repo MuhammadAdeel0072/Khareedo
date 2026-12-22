@@ -205,9 +205,10 @@ describe("admin outbox list page", () => {
     render(element);
 
     expect(screen.getByText("Password reset")).toBeTruthy();
-    // The dash appears twice: the order column (no payload) and the
-    // last-error column (null error).
-    expect(screen.getAllByText("—")).toHaveLength(2);
+    // The dash appears three times: the order column (no payload), the
+    // last-error column (null error), and the action column (not FAILED,
+    // so no retry button).
+    expect(screen.getAllByText("—")).toHaveLength(3);
   });
 
   it("shows the empty state when nothing matches", async () => {

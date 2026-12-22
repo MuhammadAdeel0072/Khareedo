@@ -198,7 +198,7 @@ export function CategoriesManager({ initial }: { initial: AdminCategory[] }) {
               type="button"
               onClick={() => openEdit(c)}
               className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-label={`Edit ${c.name}`}
+              aria-label={`Edit ${c.name}`} title={`Edit ${c.name}`}
             >
               <Pencil className="h-4 w-4" />
             </button>
@@ -206,7 +206,7 @@ export function CategoriesManager({ initial }: { initial: AdminCategory[] }) {
               type="button"
               onClick={() => setDeleting(c)}
               className="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-              aria-label={`Delete ${c.name}`}
+              aria-label={`Delete ${c.name}`} title={`Delete ${c.name}`}
             >
               <Trash2 className="h-4 w-4" />
             </button>

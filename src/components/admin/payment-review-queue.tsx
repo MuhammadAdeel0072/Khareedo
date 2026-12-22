@@ -23,7 +23,8 @@ import { ShieldAlert, SearchCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, formatPKR } from "@/lib/utils";
+import { paymentLabel } from "@/lib/constants";
 import type { PaymentReviewCase } from "@/services/payment-review.service";
 
 type PendingAction = "investigate" | "resolve-not-captured" | "resolve-captured";
@@ -142,7 +143,10 @@ export function PaymentReviewQueue({ cases }: { cases: PaymentReviewCase[] }) {
                       {c.reference}
                     </Link>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {c.orderStatus} · payment {c.paymentStatus}
+                      {c.customerName} ({c.customerEmail}) · {formatPKR(c.total)}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {c.orderStatus} · payment {paymentLabel(c.paymentStatus)}
                       {c.closedAt ? ` · closed ${formatDateTime(c.closedAt)}` : ""}
                     </p>
                     <p className="mt-1 text-xs">
@@ -211,6 +215,11 @@ export function PaymentReviewQueue({ cases }: { cases: PaymentReviewCase[] }) {
                   </div>
                 ) : (
                   <div className="mt-3 flex flex-wrap gap-2">
+                    <Button asChild size="sm" variant="secondary">
+                      <Link href={`/admin/orders/${c.orderId}`} aria-label={`View order ${c.reference}`}>
+                        View order
+                      </Link>
+                    </Button>
                     <Button
                       size="sm"
                       variant="outline"

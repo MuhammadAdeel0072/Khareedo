@@ -5,7 +5,7 @@ import {
   ArrowUpRight,
   AlertTriangle,
   Check,
-  DollarSign,
+  Banknote,
   Package,
   ShoppingCart,
   TrendingUp,
@@ -91,6 +91,10 @@ export default async function AdminDashboardPage() {
     ]);
   const failedEmailCount = failedEmails.total;
   const expiredHoldCount = drift.items.filter((i) => i.reasons.includes("EXPIRED")).length;
+  // On Vercel the workers run via Cron, not in-process heartbeats — a
+  // "not started" heartbeat there is expected, not an incident (same
+  // rule as /api/health).
+  const cronMode = Boolean(process.env.VERCEL);
 
   const statusColors: Record<string, string> = {
     DELIVERED: "var(--chart-1)",
@@ -115,9 +119,9 @@ export default async function AdminDashboardPage() {
         <StatCard
           icon={<ShoppingCart className="h-5 w-5" />}
           tint="bg-brand-50 text-primary"
-          label="Total Orders"
+          label="Total Orders (excl. cancelled)"
           value={stats.totalOrders.toLocaleString()}
-          sub={`${stats.ordersThisMonth} this month`}
+          sub={`${stats.ordersThisMonth} this month · ${stats.cancelledOrders} cancelled`}
         />
         <StatCard
           icon={<Users className="h-5 w-5" />}
@@ -131,10 +135,10 @@ export default async function AdminDashboardPage() {
           tint="bg-warning/10 text-warning"
           label="Total Products"
           value={stats.totalProducts.toLocaleString()}
-          sub={`${stats.lowStockCount} low in stock`}
+          sub={`${stats.lowStockCount} low or out of stock`}
         />
         <StatCard
-          icon={<DollarSign className="h-5 w-5" />}
+          icon={<Banknote className="h-5 w-5" />}
           tint="bg-brand-50 text-primary"
           label="Total Revenue"
           value={formatPKR(stats.totalRevenue)}
@@ -155,13 +159,13 @@ export default async function AdminDashboardPage() {
           <CardDescription>Things waiting on a human — failed deliveries, reviews, stuck holds</CardDescription>
         </CardHeader>
         <CardContent>
-          {failedEmailCount === 0 && reviewRequired === 0 && expiredHoldCount === 0 && worker.status === "healthy" && outboxWorker.status === "healthy" ? (
+          {failedEmailCount === 0 && reviewRequired === 0 && expiredHoldCount === 0 && (cronMode || (worker.status === "healthy" && outboxWorker.status === "healthy")) ? (
             <p className="flex items-center gap-1.5 py-2 text-sm text-muted-foreground">
               <Check className="h-4 w-4 text-primary" aria-hidden="true" /> All clear — nothing needs attention.
             </p>
           ) : (
             <ul className="divide-y">
-              <WorkerHealthRow worker={worker} outboxWorker={outboxWorker} />
+              <WorkerHealthRow worker={worker} outboxWorker={outboxWorker} cronMode={cronMode} />
               <li className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
                 <p className="text-sm">
                   <span className={`font-bold ${failedEmailCount > 0 ? "text-destructive" : ""}`}>{failedEmailCount}</span>
@@ -186,7 +190,7 @@ export default async function AdminDashboardPage() {
                   {" "}expired reservation{expiredHoldCount === 1 ? "" : "s"} still holding stock
                 </p>
                 <Link href="/admin/inventory" className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
-                  View inventory <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  Release in inventory <ArrowRight className="h-3 w-3" aria-hidden="true" />
                 </Link>
               </li>
             </ul>
@@ -293,12 +297,15 @@ export default async function AdminDashboardPage() {
               <ol className="space-y-3">
                 {topProducts.map((p, i) => (
                   <li key={p.slug ?? p.name} className="flex items-center gap-3">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-primary">
+                    <span
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-primary"
+                      aria-label={`Rank ${i + 1}`}
+                    >
                       {i + 1}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{p.name}</p>
-                      <p className="text-xs text-muted-foreground">{p.unitsSold} sold</p>
+                      <p className="text-xs text-muted-foreground">{p.unitsSold}{" "}sold</p>
                     </div>
                     <span className="text-sm font-bold">{formatPKR(p.revenue)}</span>
                   </li>
@@ -367,7 +374,7 @@ export default async function AdminDashboardPage() {
                       <p className="truncate text-sm font-medium">{c.name}</p>
                       <p className="truncate text-xs text-muted-foreground">{c.email}</p>
                     </div>
-                    <span className="shrink-0 text-xs text-muted-foreground">{c.orderCount} orders</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{c.orderCount}{" "}order{c.orderCount === 1 ? "" : "s"}</span>
                   </li>
                 ))}
               </ul>
@@ -433,9 +440,9 @@ function StatCard({
         {icon}
       </span>
       <div className="min-w-0">
-        <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
-        <p className="truncate text-lg font-extrabold">{value}</p>
-        <p className="truncate text-[11px] text-muted-foreground">{sub}</p>
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        <p className="break-words text-lg font-extrabold leading-tight">{value}</p>
+        <p className="text-[11px] leading-snug text-muted-foreground">{sub}</p>
       </div>
     </div>
   );

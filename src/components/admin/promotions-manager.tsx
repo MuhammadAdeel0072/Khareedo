@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatPKR } from "@/lib/utils";
+import { offerWindowStatus } from "@/lib/constants";
 
 export interface AdminPromotion {
   id: string;
@@ -172,14 +173,14 @@ export function PromotionsManager({ initial }: { initial: AdminPromotion[] }) {
                 {p.endsAt ? ` until ${new Date(p.endsAt).toLocaleDateString("en-GB")}` : ""}
                 {!p.startsAt && !p.endsAt && "always"}
               </div>
-              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.isActive ? "bg-brand-50 text-primary" : "bg-muted text-muted-foreground"}`}>
-                {p.isActive ? "Active" : "Inactive"}
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${offerWindowStatus(p.isActive, p.startsAt, p.endsAt) === "Active" ? "bg-brand-50 text-primary" : offerWindowStatus(p.isActive, p.startsAt, p.endsAt) === "Expired" ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"}`}>
+                {offerWindowStatus(p.isActive, p.startsAt, p.endsAt)}
               </span>
               <div className="flex gap-1">
-                <button type="button" onClick={() => openEdit(p)} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Edit ${p.title}`}>
+                <button type="button" onClick={() => openEdit(p)} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Edit ${p.title}`} title={`Edit ${p.title}`}>
                   <Pencil className="h-4 w-4" />
                 </button>
-                <button type="button" onClick={() => setDeleting(p)} className="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Delete ${p.title}`}>
+                <button type="button" onClick={() => setDeleting(p)} className="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Delete ${p.title}`} title={`Delete ${p.title}`}>
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>

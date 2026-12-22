@@ -36,6 +36,7 @@ export function InventoryManager({ initial, drift, q, filter, page, pages, total
   const [rows, setRows] = useState(initial);
   const [editing, setEditing] = useState<Record<string, number | string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [releasing, setReleasing] = useState(false);
   const [, startTransition] = useTransition();
 
   // Builds a URL from explicit parts only — nothing is carried over unless
@@ -97,6 +98,33 @@ export function InventoryManager({ initial, drift, q, filter, page, pages, total
     });
   }
 
+  /** Release expired HELD reservations via the existing maintenance
+   * sweep (provider is consulted first; holds needing review stay held). */
+  function releaseExpired() {
+    if (releasing) return;
+    if (!window.confirm("Release expired stock reservations? Holds that need payment review stay held.")) return;
+    setReleasing(true);
+    startTransition(async () => {
+      try {
+        const res = await fetch("/api/admin/payments/maintenance", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "expire_reservations", limit: 100 }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.error ?? "Release failed");
+        toast.success(
+          `Expired reservations swept: ${data.released ?? 0} released, ${data.reviewRequired ?? 0} kept for review`
+        );
+        router.refresh();
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Could not release expired reservations");
+      } finally {
+        setReleasing(false);
+      }
+    });
+  }
+
   return (
     <div>
       <div className="mb-5">
@@ -118,6 +146,10 @@ export function InventoryManager({ initial, drift, q, filter, page, pages, total
             Investigate the orders below — the stock stays locked until the hold is released
             or consumed through payment review.
           </p>
+          <Button type="button" size="sm" className="mt-3 gap-1.5" onClick={releaseExpired} disabled={releasing}>
+            {releasing && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+            Release expired reservations
+          </Button>
           <ul className="mt-3 space-y-1 text-xs">
             {drift.items.map((item) => (
               <li key={item.reservationId}>

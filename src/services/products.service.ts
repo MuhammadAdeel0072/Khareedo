@@ -84,6 +84,7 @@ export interface ProductListItem {
   createdAt: Date;
   categoryName: string;
   categorySlug: string;
+  categoryId: string;
 }
 
 const listSelect = {
@@ -98,7 +99,7 @@ const listSelect = {
   status: true,
   isFeatured: true,
   createdAt: true,
-  category: { select: { name: true, slug: true } },
+  category: { select: { id: true, name: true, slug: true } },
   images: { take: 1, orderBy: { sortOrder: "asc" as const }, select: { url: true } },
   inventory: { select: { variantId: true, quantity: true } },
 } satisfies Prisma.ProductSelect;
@@ -125,6 +126,7 @@ function toListItem(p: ListRow): ProductListItem {
     createdAt: p.createdAt,
     categoryName: p.category.name,
     categorySlug: p.category.slug,
+    categoryId: p.category.id,
   };
 }
 

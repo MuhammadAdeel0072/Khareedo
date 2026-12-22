@@ -42,8 +42,8 @@ export default async function AdminCustomersPage({
             <tr className="border-b bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <th className="px-4 py-3 font-semibold">Customer</th>
               <th className="px-4 py-3 font-semibold">Phone</th>
-              <th className="px-4 py-3 font-semibold">Orders</th>
-              <th className="px-4 py-3 font-semibold">Total Spent</th>
+              <th className="px-4 py-3 font-semibold">Orders (excl. cancelled)</th>
+              <th className="px-4 py-3 font-semibold">Total Spent (paid)</th>
               <th className="px-4 py-3 font-semibold">Addresses</th>
               <th className="px-4 py-3 font-semibold">Joined</th>
             </tr>

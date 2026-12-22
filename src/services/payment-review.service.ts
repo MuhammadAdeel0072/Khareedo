@@ -66,6 +66,9 @@ export type PaymentReviewCase = {
   reference: string;
   orderStatus: string;
   paymentStatus: string;
+  customerName: string;
+  customerEmail: string;
+  total: number;
   reviewReason: string | null;
   closeReason: string | null;
   closedAt: string | null;
@@ -88,24 +91,77 @@ export async function countPaymentReviewCases(
   });
 }
 
-export async function listPaymentReviewCases(
+export interface PaymentReviewListOptions {
+  q?: string;
+  /** Exact paymentReviewReason filter. */
+  reason?: string;
+  page?: number;
+  perPage?: number;
+}
+
+function reviewWhere(options: PaymentReviewListOptions): Prisma.OrderWhereInput {
+  const where: Prisma.OrderWhereInput = {
+    paymentFlowVersion: 1,
+    paymentReviewStatus: "REQUIRED",
+  };
+  if (options.reason) where.paymentReviewReason = options.reason;
+  const q = options.q?.trim();
+  if (q) {
+    const insensitive =
+      process.env.KHAREEDO_DISPOSABLE_SQLITE_TEST === "1"
+        ? undefined
+        : ("insensitive" as const);
+    where.OR = [
+      { reference: { contains: q, mode: insensitive } },
+      { customerName: { contains: q, mode: insensitive } },
+      { customerEmail: { contains: q, mode: insensitive } },
+    ];
+  }
+  return where;
+}
+
+export async function listPaymentReviewCasesPage(
+  options: PaymentReviewListOptions = {},
   database?: ReviewDatabase
+): Promise<{ items: PaymentReviewCase[]; total: number; page: number; pages: number }> {
+  const reviewDb = database ?? (db as unknown as ReviewDatabase);
+  const perPage = Math.min(100, Math.max(1, Math.floor(options.perPage ?? 15) || 15));
+  const total = await reviewDb.order.count({ where: reviewWhere(options) });
+  const pages = Math.max(1, Math.ceil(total / perPage));
+  const page = Math.min(pages, Math.max(1, Math.floor(options.page ?? 1) || 1));
+  const items = await listPaymentReviewCases(database, {
+    ...options,
+    page,
+    perPage,
+  });
+  return { items, total, page, pages };
+}
+
+export async function listPaymentReviewCases(
+  database?: ReviewDatabase,
+  options: PaymentReviewListOptions = {}
 ): Promise<PaymentReviewCase[]> {
   const reviewDb = database ?? (db as unknown as ReviewDatabase);
+  const perPage = Math.min(100, Math.max(1, Math.floor(options.perPage ?? 25) || 25));
+  const page = Math.max(1, Math.floor(options.page ?? 1) || 1);
   const orders = await reviewDb.order.findMany({
-    where: { paymentFlowVersion: 1, paymentReviewStatus: "REQUIRED" },
+    where: reviewWhere(options),
     select: {
       id: true,
       reference: true,
       status: true,
       paymentStatus: true,
+      customerName: true,
+      customerEmail: true,
+      total: true,
       paymentReviewReason: true,
       checkoutCloseReason: true,
       checkoutClosedAt: true,
       reservationExpiresAt: true,
     },
     orderBy: [{ checkoutClosedAt: "asc" }, { id: "asc" }],
-    take: 25,
+    skip: (page - 1) * perPage,
+    take: perPage,
   });
   if (orders.length === 0) return [];
   const orderIds = orders.map((o) => o.id);
@@ -145,6 +201,9 @@ export async function listPaymentReviewCases(
     reference: order.reference,
     orderStatus: order.status,
     paymentStatus: order.paymentStatus,
+    customerName: order.customerName,
+    customerEmail: order.customerEmail,
+    total: order.total,
     reviewReason: order.paymentReviewReason,
     closeReason: order.checkoutCloseReason,
     closedAt: order.checkoutClosedAt?.toISOString() ?? null,

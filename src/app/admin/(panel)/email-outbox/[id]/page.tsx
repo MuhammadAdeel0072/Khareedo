@@ -4,11 +4,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getEmailOutboxEntry, emailOutboxOrderReference, emailOutboxTypeLabel } from "@/services/email-outbox.service";
-import { formatDate } from "@/lib/utils";
+import { formatDateTime } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmailOutboxRetryButton } from "@/components/admin/email-outbox-retry-button";
 import { requireAdminPage } from "@/lib/auth-guard";
+import { sanitizeOutboxError } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Email outbox entry · Admin" };
@@ -66,15 +67,15 @@ export default async function AdminEmailOutboxDetailPage({
         </div>
         <div className="flex flex-wrap justify-between gap-2">
           <dt className="font-semibold">Last error</dt>
-          <dd className="text-muted-foreground">{entry.lastError ?? "—"}</dd>
+          <dd className="text-muted-foreground">{sanitizeOutboxError(entry.lastError)}</dd>
         </div>
         <div className="flex flex-wrap justify-between gap-2">
           <dt className="font-semibold">Next attempt</dt>
-          <dd>{formatDate(entry.nextAttemptAt)}</dd>
+          <dd>{formatDateTime(entry.nextAttemptAt)}</dd>
         </div>
         <div className="flex flex-wrap justify-between gap-2">
           <dt className="font-semibold">Created</dt>
-          <dd>{formatDate(entry.createdAt)}</dd>
+          <dd>{formatDateTime(entry.createdAt)}</dd>
         </div>
       </dl>
 

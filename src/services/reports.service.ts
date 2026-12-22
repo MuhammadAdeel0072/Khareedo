@@ -4,7 +4,10 @@ import { cache } from "react";
 import { db } from "@/lib/db";
 
 export interface DashboardStats {
+  /** Non-cancelled orders — the donut/list include cancelled, so the
+   * dashboard labels this and shows the cancelled count alongside. */
   totalOrders: number;
+  cancelledOrders: number;
   totalCustomers: number;
   totalProducts: number;
   /** Paid revenue only (D18): paymentStatus PAID and not cancelled. */
@@ -30,6 +33,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
 
   const [row] = await db.$queryRaw<Array<{
     totalOrders: bigint;
+    cancelledOrders: bigint;
     totalCustomers: bigint;
     totalProducts: bigint;
     totalRevenue: bigint;
@@ -42,6 +46,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   }>>`
     SELECT
       (SELECT COUNT(*) FROM "Order" WHERE "status" <> 'CANCELLED') AS "totalOrders",
+      (SELECT COUNT(*) FROM "Order" WHERE "status" = 'CANCELLED') AS "cancelledOrders",
       (SELECT COUNT(*) FROM "User" WHERE "role" = 'CUSTOMER') AS "totalCustomers",
       (SELECT COUNT(*) FROM "Product" WHERE "deletedAt" IS NULL) AS "totalProducts",
       -- Paid revenue only (D18/M-33): a cancelled order never counts, and
@@ -50,18 +55,25 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       -- sale itself is cancelled, so it is excluded here too).
       (SELECT COALESCE(SUM("total"), 0) FROM "Order" WHERE "status" <> 'CANCELLED' AND "paymentStatus" = 'PAID') AS "totalRevenue",
       (SELECT COALESCE(SUM("total"), 0) FROM "Order" WHERE "status" <> 'CANCELLED' AND "paymentStatus" = 'PENDING') AS "pendingRevenue",
-      (SELECT COUNT(*) FROM "Inventory" WHERE "quantity" <= 5) AS "lowStockCount",
+      (SELECT COUNT(*) FROM (
+        SELECT p."id" FROM "Product" AS p
+        LEFT JOIN "Inventory" AS i ON i."productId" = p."id"
+        WHERE p."status" = 'PUBLISHED' AND p."deletedAt" IS NULL
+        GROUP BY p."id"
+        HAVING COALESCE(SUM(i."quantity"), 0) <= COALESCE(MAX(CASE WHEN i."variantId" IS NULL THEN i."lowStockThreshold" END), 5)
+      ) AS low_stock) AS "lowStockCount",
       (SELECT COALESCE(SUM("total"), 0) FROM "Order"
         WHERE "status" <> 'CANCELLED' AND "paymentStatus" = 'PAID' AND "createdAt" >= ${monthStart}) AS "revenueThisMonth",
       (SELECT COALESCE(SUM("total"), 0) FROM "Order"
         WHERE "status" <> 'CANCELLED' AND "paymentStatus" = 'PENDING' AND "createdAt" >= ${monthStart}) AS "pendingRevenueThisMonth",
-      (SELECT COUNT(*) FROM "Order" WHERE "createdAt" >= ${monthStart}) AS "ordersThisMonth",
+      (SELECT COUNT(*) FROM "Order" WHERE "status" <> 'CANCELLED' AND "createdAt" >= ${monthStart}) AS "ordersThisMonth",
       (SELECT COUNT(*) FROM "Order"
-        WHERE "createdAt" >= ${lastMonthStart} AND "createdAt" < ${monthStart}) AS "ordersLastMonth"
+        WHERE "status" <> 'CANCELLED' AND "createdAt" >= ${lastMonthStart} AND "createdAt" < ${monthStart}) AS "ordersLastMonth"
   `;
 
   return {
     totalOrders: Number(row.totalOrders),
+    cancelledOrders: Number(row.cancelledOrders),
     totalCustomers: Number(row.totalCustomers),
     totalProducts: Number(row.totalProducts),
     totalRevenue: Number(row.totalRevenue),
@@ -148,6 +160,7 @@ export async function getPendingRevenue(days = 30) {
 /** Top selling products by units sold from order items (real data). */
 export async function getTopSellingProducts(limit = 5) {
   const rows = await db.orderItem.groupBy({
+    where: { order: { status: { not: "CANCELLED" } } },
     by: ["productName", "productSlug"],
     _sum: { quantity: true, lineTotal: true },
     orderBy: { _sum: { quantity: "desc" } },
@@ -193,7 +206,7 @@ export async function getRecentCustomers(limit = 5) {
     where: { role: "CUSTOMER" },
     orderBy: { createdAt: "desc" },
     take: limit,
-    include: { _count: { select: { orders: true } } },
+    include: { _count: { select: { orders: { where: { status: { not: "CANCELLED" } } } } } },
   });
   return rows.map((u) => ({
     id: u.id,

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
-export function EmailOutboxRetryButton({ entryId }: { entryId: string }) {
+export function EmailOutboxRetryButton({ entryId, compact = false }: { entryId: string; compact?: boolean }) {
   const router = useRouter();
   const [state, setState] = useState<"idle" | "pending" | "done" | "error">("idle");
   const [message, setMessage] = useState<string>("");
@@ -35,7 +35,7 @@ export function EmailOutboxRetryButton({ entryId }: { entryId: string }) {
 
   return (
     <div className="space-y-2">
-      <Button onClick={retry} disabled={state === "pending" || state === "done"}>
+      <Button onClick={retry} size={compact ? "sm" : "default"} variant={compact ? "outline" : "default"} disabled={state === "pending" || state === "done"}>
         {state === "pending" ? "Retrying…" : state === "done" ? "Re-enqueued" : "Retry delivery"}
       </Button>
       {message && (

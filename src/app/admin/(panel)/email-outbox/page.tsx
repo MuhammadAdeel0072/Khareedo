@@ -11,10 +11,12 @@
 // the query string. The admin role is enforced by the admin panel layout.
 import Link from "next/link";
 import { listEmailOutboxEntries, EMAIL_OUTBOX_STATUSES, emailOutboxOrderReference, emailOutboxTypeLabel } from "@/services/email-outbox.service";
-import { formatDate } from "@/lib/utils";
+import { formatDateTime } from "@/lib/utils";
+import { EmailOutboxRetryButton } from "@/components/admin/email-outbox-retry-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireAdminPage } from "@/lib/auth-guard";
+import { sanitizeOutboxError } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Email outbox · Admin" };
@@ -55,7 +57,7 @@ export default async function AdminEmailOutboxPage({
         <div>
           <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">Email outbox</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {result.total} entr{result.total === 1 ? "y" : "ies"} awaiting delivery or failed.
+            {result.total} entr{result.total === 1 ? "y" : "ies"} awaiting delivery or failed{result.entries.length > 0 ? ` · showing ${(result.page - 1) * result.perPage + 1}–${(result.page - 1) * result.perPage + result.entries.length}` : ""}.
             Delivered emails are removed automatically; failed rows stay here until retried.
           </p>
         </div>
@@ -94,13 +96,14 @@ export default async function AdminEmailOutboxPage({
                 <th className="px-3 py-2 font-semibold">Status</th>
                 <th className="px-3 py-2 font-semibold">Attempts</th>
                 <th className="px-3 py-2 font-semibold">Last error</th>
+                <th className="px-3 py-2 font-semibold">Action</th>
               </tr>
             </thead>
             <tbody>
               {result.entries.map((entry) => (
                 <tr key={entry.id} className="border-t align-top">
                   <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
-                    {formatDate(entry.createdAt)}
+                    {formatDateTime(entry.createdAt)}
                   </td>
                   <td className="px-3 py-2">
                     <Link href={`/admin/email-outbox/${entry.id}`} className="font-medium hover:underline">
@@ -118,7 +121,14 @@ export default async function AdminEmailOutboxPage({
                   </td>
                   <td className="px-3 py-2">{entry.attempts}</td>
                   <td className="px-3 py-2 text-muted-foreground">
-                    {entry.lastError ?? "—"}
+                    {sanitizeOutboxError(entry.lastError)}
+                  </td>
+                  <td className="px-3 py-2">
+                    {entry.status === "FAILED" ? (
+                      <EmailOutboxRetryButton entryId={entry.id} compact />
+                    ) : (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    )}
                   </td>
                 </tr>
               ))}

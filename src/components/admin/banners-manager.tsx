@@ -344,10 +344,10 @@ export function BannersManager({ initial }: { initial: AdminBanner[] }) {
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-col gap-1">
-                      <button type="button" onClick={() => openEdit(b)} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Edit ${b.title}`}>
+                      <button type="button" onClick={() => openEdit(b)} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Edit ${b.title}`} title={`Edit ${b.title}`}>
                         <Pencil className="h-4 w-4" />
                       </button>
-                      <button type="button" onClick={() => setDeleting(b)} className="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Delete ${b.title}`}>
+                      <button type="button" onClick={() => setDeleting(b)} className="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Delete ${b.title}`} title={`Delete ${b.title}`}>
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>

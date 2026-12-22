@@ -99,12 +99,16 @@ export function ProductDialog({
   initial,
   categories,
   sku,
+  loading = false,
   onClose,
 }: {
   open: boolean;
   initial: ProductDialogValues;
   categories: Array<{ id: string; name: string }>;
   sku?: string | null;
+  /** Full product details still loading — saving is blocked so a fast
+   * save cannot wipe description/tags that have not arrived yet. */
+  loading?: boolean;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -619,9 +623,9 @@ export function ProductDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={saving || uploading || importing} className="gap-2">
-              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isEdit ? "Save Changes" : "Create Product"}
+            <Button type="submit" disabled={saving || uploading || importing || loading} className="gap-2">
+              {(saving || loading) && <Loader2 className="h-4 w-4 animate-spin" />}
+              {loading ? "Loading details…" : isEdit ? "Save Changes" : "Create Product"}
             </Button>
           </div>
         </form>

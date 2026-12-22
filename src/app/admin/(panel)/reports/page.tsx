@@ -68,13 +68,13 @@ export default async function AdminReportsPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MiniStat label="Revenue (30 days, paid)" value={formatPKR(summary.totalRevenue)} />
-        <MiniStat label="Pending (30 days, unpaid)" value={formatPKR(summary.pendingRevenue)} />
-        <MiniStat label="Orders (all time)" value={summary.totalOrders.toLocaleString()} />
-        <MiniStat label="Average Order Value" value={formatPKR(avgOrder)} />
+        <MiniStat label="Revenue (30 days, paid)" value={formatPKR(summary.totalRevenue)} sub="Paid orders only — delivered/confirmed but unpaid orders are in Pending" />
+        <MiniStat label="Pending (30 days, unpaid)" value={formatPKR(summary.pendingRevenue)} sub="Unpaid, non-cancelled orders" />
+        <MiniStat label="Orders (all time, incl. cancelled)" value={summary.totalOrders.toLocaleString()} sub="Dashboard Total Orders excludes cancelled" />
+        <MiniStat label="Average Paid Order Value" value={formatPKR(avgOrder)} sub={`${summary.paidOrders} paid order${summary.paidOrders === 1 ? "" : "s"} in 30 days`} />
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid gap-4 [&>*]:min-w-0 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader>
             <CardTitle className="text-base">Revenue Trend</CardTitle>
@@ -101,7 +101,7 @@ export default async function AdminReportsPage() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
+      <div className="mt-4 grid gap-4 [&>*]:min-w-0 xl:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Product Performance</CardTitle>
@@ -112,7 +112,7 @@ export default async function AdminReportsPage() {
               <p className="py-8 text-center text-sm text-muted-foreground">No sales data yet.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[480px] text-sm">
+                <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
                     <th className="pb-2 font-semibold">#</th>
@@ -125,7 +125,7 @@ export default async function AdminReportsPage() {
                   {summary.topProducts.map((p, i) => (
                     <tr key={`${p.slug}-${i}`}>
                       <td className="py-2.5 text-muted-foreground">{i + 1}</td>
-                      <td className="py-2.5 font-medium">{p.name}</td>
+                      <td className="break-words py-2.5 pr-2 font-medium">{p.name}</td>
                       <td className="py-2.5 text-right">{p.unitsSold}</td>
                       <td className="py-2.5 text-right font-semibold">{formatPKR(p.revenue)}</td>
                     </tr>
@@ -147,7 +147,7 @@ export default async function AdminReportsPage() {
               <p className="py-8 text-center text-sm text-muted-foreground">All products are well stocked ✓</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[480px] text-sm">
+                <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
                     <th className="pb-2 font-semibold">Product</th>
@@ -158,7 +158,7 @@ export default async function AdminReportsPage() {
                 <tbody className="divide-y">
                   {lowStock.map((p) => (
                     <tr key={p.productId}>
-                      <td className="py-2.5 font-medium">{p.name}</td>
+                      <td className="break-words py-2.5 pr-2 font-medium">{p.name}</td>
                       <td className={`py-2.5 text-right font-bold ${p.quantity === 0 ? "text-destructive" : "text-warning"}`}>
                         {p.quantity}
                       </td>
@@ -176,11 +176,12 @@ export default async function AdminReportsPage() {
   );
 }
 
-function MiniStat({ label, value }: { label: string; value: string }) {
+function MiniStat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-xl border bg-card p-4">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="mt-1 text-xl font-extrabold">{value}</p>
+      <p className="mt-1 break-words text-xl font-extrabold">{value}</p>
+      {sub && <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{sub}</p>}
     </div>
   );
 }
