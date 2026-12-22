@@ -24,7 +24,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDateTime, formatPKR } from "@/lib/utils";
-import { paymentLabel } from "@/lib/constants";
+import { paymentLabel, paymentReviewReasonLabel } from "@/lib/constants";
 import type { PaymentReviewCase } from "@/services/payment-review.service";
 
 type PendingAction = "investigate" | "resolve-not-captured" | "resolve-captured";
@@ -151,8 +151,10 @@ export function PaymentReviewQueue({ cases }: { cases: PaymentReviewCase[] }) {
                     </p>
                     <p className="mt-1 text-xs">
                       <span className="font-semibold">Review reason: </span>
-                      {c.reviewReason ?? "—"}
-                      {c.closeReason ? ` · closed as ${c.closeReason}` : ""}
+                      {paymentReviewReasonLabel(c.reviewReason)}
+                      {c.closeReason
+                        ? ` · closed: ${paymentReviewReasonLabel(c.closeReason)}`
+                        : ""}
                     </p>
                     {c.reservationExpiresAt && (
                       <p className="text-xs text-muted-foreground">

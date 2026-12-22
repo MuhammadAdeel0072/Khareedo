@@ -85,8 +85,18 @@ export default async function AdminEmailOutboxPage({
           No outbox entries match these filters. Failed deliveries will appear here.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full min-w-160 text-left text-sm">
+        <div className="max-w-full overflow-x-auto rounded-lg border">
+          <table className="w-full table-fixed text-left text-sm">
+            <colgroup>
+              <col className="w-[13%]" />
+              <col className="w-[13%]" />
+              <col className="w-[18%]" />
+              <col className="w-[11%]" />
+              <col className="w-[9%]" />
+              <col className="w-[8%]" />
+              <col className="w-[19%]" />
+              <col className="w-[9%]" />
+            </colgroup>
             <thead className="bg-muted/60">
               <tr>
                 <th className="px-3 py-2 font-semibold">When</th>
@@ -102,16 +112,16 @@ export default async function AdminEmailOutboxPage({
             <tbody>
               {result.entries.map((entry) => (
                 <tr key={entry.id} className="border-t align-top">
-                  <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                  <td className="break-words px-3 py-2 text-muted-foreground">
                     {formatDateTime(entry.createdAt)}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="break-words px-3 py-2">
                     <Link href={`/admin/email-outbox/${entry.id}`} className="font-medium hover:underline">
                       {emailOutboxTypeLabel(entry.type)}
                     </Link>
                   </td>
-                  <td className="px-3 py-2 font-mono text-xs">{entry.email}</td>
-                  <td className="px-3 py-2 font-mono text-xs">
+                  <td className="break-all px-3 py-2 font-mono text-xs">{entry.email}</td>
+                  <td className="break-all px-3 py-2 font-mono text-xs">
                     {emailOutboxOrderReference(entry.payload) ?? "—"}
                   </td>
                   <td className="px-3 py-2">
@@ -120,10 +130,10 @@ export default async function AdminEmailOutboxPage({
                     </Badge>
                   </td>
                   <td className="px-3 py-2">{entry.attempts}</td>
-                  <td className="px-3 py-2 text-muted-foreground">
+                  <td className="break-words px-3 py-2 text-muted-foreground">
                     {sanitizeOutboxError(entry.lastError)}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="whitespace-nowrap px-3 py-2">
                     {entry.status === "FAILED" ? (
                       <EmailOutboxRetryButton entryId={entry.id} compact />
                     ) : (

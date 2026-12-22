@@ -2,7 +2,8 @@
 // URL-driven like the orders list, so cases beyond the first page are
 // reachable and refresh/Back stay consistent.
 import Link from "next/link";
-import { listPaymentReviewCasesPage } from "@/services/payment-review.service";
+import { listPaymentReviewCasesPage, listPaymentReviewReasons } from "@/services/payment-review.service";
+import { PAYMENT_REVIEW_REASONS, paymentReviewReasonLabel } from "@/lib/constants";
 import { PaymentReviewQueue } from "@/components/admin/payment-review-queue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,16 +12,6 @@ import { requireAdminPage } from "@/lib/auth-guard";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Payment review · Admin" };
 
-const REASONS = [
-  "LATE_CAPTURE",
-  "CLOSED_OR_EXPIRED_ORDER",
-  "CONFIRMATION_TIMEOUT",
-  "EVENT_ID_CONFLICT",
-  "IDENTITY_MISMATCH",
-  "PAYLOAD_UNAVAILABLE_OR_UNAUTHENTICATED",
-  "STALE_REFUND_REQUEST",
-  "SUBMIT_OUTCOME_UNKNOWN",
-];
 
 export default async function AdminPaymentReviewPage({
   searchParams,
@@ -30,8 +21,15 @@ export default async function AdminPaymentReviewPage({
   await requireAdminPage();
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim() : "";
+  // Filter options = known codes ∪ codes actually in the queue, so a
+  // live reason (e.g. PROVIDER_FINALITY_NOT_CONFIRMED) is always
+  // selectable. The param itself only needs to look like a code.
+  const actualReasons = await listPaymentReviewReasons();
+  const reasons = [...new Set([...PAYMENT_REVIEW_REASONS, ...actualReasons])].sort(
+    (a, b) => paymentReviewReasonLabel(a).localeCompare(paymentReviewReasonLabel(b))
+  );
   const reason =
-    typeof params.reason === "string" && REASONS.includes(params.reason)
+    typeof params.reason === "string" && /^[A-Z0-9_]+$/.test(params.reason)
       ? params.reason
       : "";
   const page = Number(typeof params.page === "string" ? params.page : "1") || 1;
@@ -74,9 +72,9 @@ export default async function AdminPaymentReviewPage({
             className="h-10 rounded-md border border-input bg-card px-2 text-sm"
           >
             <option value="">All reasons</option>
-            {REASONS.map((r) => (
+            {reasons.map((r) => (
               <option key={r} value={r}>
-                {r.replaceAll("_", " ").toLowerCase()}
+                {paymentReviewReasonLabel(r)}
               </option>
             ))}
           </select>

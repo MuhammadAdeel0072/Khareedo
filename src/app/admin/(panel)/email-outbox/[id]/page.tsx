@@ -67,7 +67,7 @@ export default async function AdminEmailOutboxDetailPage({
         </div>
         <div className="flex flex-wrap justify-between gap-2">
           <dt className="font-semibold">Last error</dt>
-          <dd className="text-muted-foreground">{sanitizeOutboxError(entry.lastError)}</dd>
+          <dd className="break-words text-muted-foreground">{sanitizeOutboxError(entry.lastError)}</dd>
         </div>
         <div className="flex flex-wrap justify-between gap-2">
           <dt className="font-semibold">Next attempt</dt>

@@ -72,7 +72,8 @@ describe("PaymentReviewQueue", () => {
   it("renders a case with its reason and investigation badge", () => {
     render(<PaymentReviewQueue cases={[reviewCase()]} />);
     expect(screen.getByText("KH2601010000001")).toBeTruthy();
-    expect(screen.getByText(/PROVIDER_FINALITY_UNVERIFIED/)).toBeTruthy();
+    expect(screen.getByText(/Provider final outcome not verified/)).toBeTruthy();
+    expect(screen.queryByText(/PROVIDER_FINALITY_UNVERIFIED/)).toBeNull();
     expect(screen.getByText("not investigated")).toBeTruthy();
   });
 

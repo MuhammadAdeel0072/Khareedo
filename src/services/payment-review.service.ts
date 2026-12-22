@@ -91,6 +91,28 @@ export async function countPaymentReviewCases(
   });
 }
 
+/** Distinct reason codes actually present in the review queue, so the
+ * admin filter covers real cases even if a code is newer than the
+ * known-label list. */
+export async function listPaymentReviewReasons(
+  database?: ReviewDatabase
+): Promise<string[]> {
+  const reviewDb = database ?? (db as unknown as ReviewDatabase);
+  const rows = await reviewDb.order.findMany({
+    where: {
+      paymentFlowVersion: 1,
+      paymentReviewStatus: "REQUIRED",
+      paymentReviewReason: { not: null },
+    },
+    select: { paymentReviewReason: true },
+    distinct: ["paymentReviewReason"],
+  });
+  return rows
+    .map((r) => r.paymentReviewReason)
+    .filter((r): r is string => Boolean(r))
+    .sort();
+}
+
 export interface PaymentReviewListOptions {
   q?: string;
   /** Exact paymentReviewReason filter. */

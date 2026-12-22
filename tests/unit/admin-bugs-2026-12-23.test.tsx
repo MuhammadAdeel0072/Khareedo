@@ -30,7 +30,13 @@ vi.stubGlobal(
 
 import { ProductsManager, type AdminProductRow } from "@/components/admin/products-manager";
 import { AdminOrderView, type AdminOrderDetail } from "@/components/admin/admin-order-view";
-import { offerWindowStatus, paymentLabel, sanitizeOutboxError } from "@/lib/constants";
+import {
+  offerWindowStatus,
+  paymentLabel,
+  paymentReviewReasonLabel,
+  PAYMENT_REVIEW_REASONS,
+  sanitizeOutboxError,
+} from "@/lib/constants";
 
 afterEach(() => {
   cleanup();
@@ -150,5 +156,25 @@ describe("labels and offer status", () => {
   it("sanitizeOutboxError hides env var names", () => {
     expect(sanitizeOutboxError("SMTP_HOST is not configured")).not.toContain("SMTP_HOST");
     expect(sanitizeOutboxError(null)).toBe("—");
+  });
+
+  it("sanitizeOutboxError collapses a missing-config list to one clean message", () => {
+    const raw =
+      "Email not configured: RESEND_API_KEY, SMTP_HOST, SMTP_PORT, SMTP_USER, " +
+      "SMTP_PASS, EMAIL_FROM, EMAIL_FROM_NAME are missing";
+    const out = sanitizeOutboxError(raw);
+    expect(out).toBe(
+      "Email is not configured on the server. Check the deployment email settings, then retry."
+    );
+    expect(out).not.toMatch(/[A-Z][A-Z0-9]+(_[A-Z0-9]+)+/);
+  });
+
+  it("paymentReviewReasonLabel humanises known and unknown codes", () => {
+    expect(paymentReviewReasonLabel("PROVIDER_FINALITY_NOT_CONFIRMED")).toBe(
+      "Provider has not confirmed the final outcome"
+    );
+    expect(PAYMENT_REVIEW_REASONS).toContain("PROVIDER_FINALITY_NOT_CONFIRMED");
+    expect(paymentReviewReasonLabel("SOME_NEW_CODE")).toBe("Some New Code");
+    expect(paymentReviewReasonLabel(null)).toBe("—");
   });
 });

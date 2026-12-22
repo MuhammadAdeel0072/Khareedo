@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { STATUS_BADGE_CLASSES } from "@/lib/constants";
+import { STATUS_BADGE_CLASSES, paymentReviewReasonLabel } from "@/lib/constants";
 import { formatDateTime, formatPKR } from "@/lib/utils";
 import type { AdminPaymentDiagnostics } from "@/services/admin-payment-diagnostics.service";
 
@@ -107,7 +107,7 @@ export function AdminPaymentDiagnosticsPanel({ data }: { data: AdminPaymentDiagn
           <Row label="Next scheduled re-check">{latest?.nextReconcileAt ? formatDateTime(latest.nextReconcileAt) : "—"}</Row>
           <Row label="Re-check attempts">{latest?.reconcileAttempts ?? 0}</Row>
           <Row label="Last error code">{latest?.lastErrorCode ?? "—"}</Row>
-          <Row label="Review status">{data.order.paymentReviewStatus ?? "—"}{data.order.paymentReviewReason ? ` · ${data.order.paymentReviewReason}` : ""}</Row>
+          <Row label="Review status">{data.order.paymentReviewStatus ?? "—"}{data.order.paymentReviewReason ? ` · ${paymentReviewReasonLabel(data.order.paymentReviewReason)}` : ""}</Row>
           <Row label="Reservation window">{data.order.reservationExpiresAt ? formatDateTime(data.order.reservationExpiresAt) : "—"}</Row>
           <Row label="Coupon reservation">{data.order.couponCode ? `${data.order.couponCode} · ${data.couponReservationState ?? "—"}` : "none"}</Row>
         </div>
@@ -138,7 +138,7 @@ export function AdminPaymentDiagnosticsPanel({ data }: { data: AdminPaymentDiagn
                     {e.eventType ?? "event"} · {e.firstReceivedAt ? formatDateTime(e.firstReceivedAt) : ""}
                   </span>
                   <span className="font-medium">
-                    {e.processingStatus}{e.reviewRequired ? ` · ${e.reviewReason ?? "review"}` : ""}
+                    {e.processingStatus}{e.reviewRequired ? ` · ${e.reviewReason ? paymentReviewReasonLabel(e.reviewReason) : "review"}` : ""}
                   </span>
                 </li>
               ))}

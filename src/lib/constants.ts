@@ -110,9 +110,112 @@ export function offerWindowStatus(
 }
 
 /** Email-outbox last-error text for admin display: raw provider errors
- * can name environment variables (SMTP_HOST, RESEND_API_KEY, …). Those
- * names are deployment internals, not something the admin UI prints. */
+ * can name environment variables (SMTP_HOST, RESEND_API_KEY, …) and list
+ * every missing one, which used to render as the same phrase repeated
+ * ~18 times. Collapse any configuration error to one clean sentence;
+ * other errors keep their text with env names and secret-looking values
+ * stripped. */
 export function sanitizeOutboxError(error: string | null | undefined): string {
-  if (!error) return "—";
-  return error.replace(/\b[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+\b/g, "email configuration");
+  if (!error?.trim()) return "—";
+  const envNames = error.match(/\b[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+\b/g) ?? [];
+  if (envNames.length >= 2 || /not configured|configuration (is )?(missing|incomplete)/i.test(error)) {
+    return "Email is not configured on the server. Check the deployment email settings, then retry.";
+  }
+  const cleaned = error
+    .replace(/\b[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+\b/g, "email configuration")
+    .replace(/\b\S*(?:api[_-]?key|secret|token|password)\S*\s*[:=]\s*\S+/gi, "credential redacted")
+    .replace(/(email configuration)([\s,;/]+\1)+/gi, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned.length > 240 ? `${cleaned.slice(0, 237)}…` : cleaned;
+}
+
+/** Every payment-review reason code the pipeline can store on an order
+ * (settlement, webhook, reservations, refund parking). The admin filter
+ * also unions in whatever codes actually exist in the queue, so a code
+ * added later still appears instead of being unfilterable. */
+export const PAYMENT_REVIEW_REASONS = [
+  "PROVIDER_FINALITY_NOT_CONFIRMED",
+  "PROVIDER_FINALITY_UNVERIFIED",
+  "LATE_CAPTURE",
+  "CLOSED_OR_EXPIRED_ORDER",
+  "CONFIRMATION_TIMEOUT",
+  "EVENT_ID_CONFLICT",
+  "IDENTITY_MISMATCH",
+  "PAYLOAD_UNAVAILABLE_OR_UNAUTHENTICATED",
+  "PROVIDER_VERIFICATION_UNAVAILABLE_OR_INVALID",
+  "STALE_REFUND_REQUEST",
+  "SUBMIT_OUTCOME_UNKNOWN",
+  "AMOUNT_MISMATCH",
+  "ORDER_SNAPSHOT_MISMATCH",
+  "VERIFIER_REQUIRES_REVIEW",
+  "UNCLASSIFIED_FINANCIAL_AMOUNTS",
+  "FAILURE_AFTER_CAPTURE",
+  "INELIGIBLE_PAYMENT_LIFECYCLE",
+  "FAILED_OBSERVATION_HOLDS_RETAINED",
+  "RESERVATION_MISMATCH",
+  "REVERSAL_HOLDS_RETAINED",
+  "REVERSAL_REQUIRES_REVIEW",
+  "REFUND_EVIDENCE_CONTRADICTION",
+  "REFUND_REQUIRES_REVIEW",
+  "REFUND_FOR_UNSETTLED_PAYMENT",
+  "REFUND_ROWS_UNRECONCILABLE",
+  "EXTERNAL_PARTIAL_REFUND_UNATTRIBUTED",
+  "INVALID_REFUND_AMOUNT",
+  "REFUND_STATE_CONTRADICTION",
+  "REFUND_STATE_AMOUNT_MISMATCH",
+  "REFUND_EXCEEDS_CAPTURED",
+  "REFUND_AMOUNT_UNMATCHED",
+] as const;
+
+/** Human label for a payment-review / checkout-close reason code.
+ * Display-only — stored codes are never rewritten. Unknown codes fall
+ * back to title-cased words so a new code never shows raw SNAKE_CASE. */
+export function paymentReviewReasonLabel(
+  code: string | null | undefined
+): string {
+  if (!code) return "—";
+  const known: Record<string, string> = {
+    PROVIDER_FINALITY_NOT_CONFIRMED: "Provider has not confirmed the final outcome",
+    PROVIDER_FINALITY_UNVERIFIED: "Provider final outcome not verified",
+    LATE_CAPTURE: "Payment captured after checkout closed",
+    CLOSED_OR_EXPIRED_ORDER: "Payment arrived for a closed or expired order",
+    CONFIRMATION_TIMEOUT: "Provider confirmation timed out",
+    EVENT_ID_CONFLICT: "Conflicting provider event ID",
+    IDENTITY_MISMATCH: "Payment identity does not match the order",
+    PAYLOAD_UNAVAILABLE_OR_UNAUTHENTICATED: "Provider payload unavailable or unauthenticated",
+    PROVIDER_VERIFICATION_UNAVAILABLE_OR_INVALID: "Provider verification unavailable or invalid",
+    STALE_REFUND_REQUEST: "Stale refund request",
+    SUBMIT_OUTCOME_UNKNOWN: "Refund submission outcome unknown",
+    AMOUNT_MISMATCH: "Amount does not match the order",
+    ORDER_SNAPSHOT_MISMATCH: "Order snapshot mismatch",
+    VERIFIER_REQUIRES_REVIEW: "Verifier requires manual review",
+    UNCLASSIFIED_FINANCIAL_AMOUNTS: "Unclassified financial amounts",
+    FAILURE_AFTER_CAPTURE: "Failure reported after capture",
+    INELIGIBLE_PAYMENT_LIFECYCLE: "Payment in an ineligible state",
+    FAILED_OBSERVATION_HOLDS_RETAINED: "Failed payment — holds retained",
+    RESERVATION_MISMATCH: "Coupon/inventory reservation mismatch",
+    REVERSAL_HOLDS_RETAINED: "Reversal — holds retained",
+    REVERSAL_REQUIRES_REVIEW: "Reversal requires review",
+    REFUND_EVIDENCE_CONTRADICTION: "Refund evidence contradicts records",
+    REFUND_REQUIRES_REVIEW: "Refund requires review",
+    REFUND_FOR_UNSETTLED_PAYMENT: "Refund for an unsettled payment",
+    REFUND_ROWS_UNRECONCILABLE: "Refund records cannot be reconciled",
+    EXTERNAL_PARTIAL_REFUND_UNATTRIBUTED: "External partial refund not attributed",
+    INVALID_REFUND_AMOUNT: "Invalid refund amount",
+    REFUND_STATE_CONTRADICTION: "Refund state contradiction",
+    REFUND_STATE_AMOUNT_MISMATCH: "Refund state/amount mismatch",
+    REFUND_EXCEEDS_CAPTURED: "Refund exceeds captured amount",
+    REFUND_AMOUNT_UNMATCHED: "Refund amount does not match",
+    EXPIRED: "Checkout expired",
+    CANCELLED: "Checkout cancelled",
+    CUSTOMER_CANCELLED: "Cancelled by customer",
+    ADMIN_CANCELLED: "Cancelled by admin",
+  };
+  if (known[code]) return known[code];
+  return code
+    .toLowerCase()
+    .split("_")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
 }
