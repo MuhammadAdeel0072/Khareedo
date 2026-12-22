@@ -7,6 +7,16 @@ import { Gift, Loader2, Minus, Plus, ShoppingBag, Trash2, ArrowRight, X } from "
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WhatsAppCartButton } from "@/components/layout/whatsapp-float";
@@ -101,9 +111,10 @@ export function CartView({
       return data.cart as CartDetails;
     }, itemId);
 
-  const confirmRemove = (itemId: string, name: string) => {
-    if (window.confirm(`Remove "${name}" from your cart?`)) removeItem(itemId);
-  };
+  // In-app confirmation dialog (not window.confirm, which some browsers /
+  // embedded webviews silently suppress, leaving Remove/minus-at-1 dead).
+  const [pendingRemove, setPendingRemove] = useState<{ itemId: string; name: string } | null>(null);
+  const confirmRemove = (itemId: string, name: string) => setPendingRemove({ itemId, name });
   const removeItem = (itemId: string) =>
     apply(async () => {
       const res = await fetchWithTimeout("/api/cart", {
@@ -441,6 +452,28 @@ export function CartView({
           </p>
         </div>
       </div>
+
+      <AlertDialog open={pendingRemove !== null} onOpenChange={(open) => { if (!open) setPendingRemove(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove item from cart?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingRemove ? `"${pendingRemove.name}" will be removed from your cart.` : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep item</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (pendingRemove) removeItem(pendingRemove.itemId);
+                setPendingRemove(null);
+              }}
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Mobile sticky checkout bar — total + CTA always reachable without scrolling */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/90 lg:hidden">

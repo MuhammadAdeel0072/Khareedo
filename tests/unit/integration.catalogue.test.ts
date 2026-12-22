@@ -610,6 +610,19 @@ describe.skipIf(process.env.KHAREEDO_DISPOSABLE_SQLITE_TEST !== "1")("catalogue 
     expect(bounded.items.some((p) => p.id === pricey.id)).toBe(true);
   });
 
+  it("token-AND search matches words across fields and keeps single-word category recall", async () => {
+    const bags = await category({ name: "Ladies Handbags", slug: `ladies-handbags-${randomUUID()}` });
+    const item = await product({ categoryId: bags.id, name: "Luxury Tote", tags: "leather" });
+    const other = await product({ categoryId: bags.id, name: "Plain Tote", tags: "canvas" });
+    // "Luxury" is in the name, "Handbag" only in the category name.
+    const phrase = await listProducts({ q: "Luxury Handbag" });
+    expect(phrase.items.some((p) => p.id === item.id)).toBe(true);
+    expect(phrase.items.some((p) => p.id === other.id)).toBe(false);
+    const single = await listProducts({ q: "handbags" });
+    expect(single.items.some((p) => p.id === item.id)).toBe(true);
+    expect(single.items.some((p) => p.id === other.id)).toBe(true);
+  });
+
   it("filters the admin list by status and category", async () => {    const catA = await category();
     const catB = await category();
     const archived = await product({ categoryId: catA.id });

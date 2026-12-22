@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { loginHrefForCurrentPage } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
+import { dispatchWishlistUpdated } from "@/components/products/wishlist-count-badge";
 
 export function WishlistHeart({
   productId,
@@ -48,6 +49,7 @@ export function WishlistHeart({
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error ?? "Could not update wishlist");
         setWished(data.added);
+        dispatchWishlistUpdated(typeof data.count === "number" ? data.count : undefined, data.added ? 1 : -1);
         toast.success(data.added ? "Added to your wishlist" : "Removed from your wishlist");
       } catch {
         toast.error("Could not update wishlist. Please try again.");

@@ -164,19 +164,29 @@ export async function listProducts(filters: ProductFilters) {
   };
 
   if (filters.q) {
-    const q = filters.q.trim();
-    const singular = q.length > 3 && q.endsWith("s") ? q.slice(0, -1) : q;
-    where.OR = [
-      { name: containsQuery(q) },
-      { name: containsQuery(singular) },
-      { description: containsQuery(q) },
-      { brand: containsQuery(q) },
-      { tags: containsQuery(q) },
-      { category: { name: containsQuery(q) } },
-      { category: { name: containsQuery(singular) } },
-      { category: { slug: containsQuery(q.toLowerCase().replace(/\s+/g, "-")) } },
-      { category: { parent: { name: containsQuery(q) } } },
-    ];
+    // Token-AND search: every word must match somewhere (name/description/
+    // brand/tags/category), so "Luxury Handbag" finds a product whose name
+    // holds one word and category/tags the other, instead of requiring the
+    // exact phrase in a single field. Single-word behaviour is unchanged
+    // (perfume still matches the whole Perfumes category via category name).
+    const tokens = filters.q.trim().toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0, 6);
+    if (tokens.length > 0) {
+      where.AND = tokens.map((token) => {
+        const singular = token.length > 3 && token.endsWith("s") ? token.slice(0, -1) : token;
+        const variants = [...new Set([token, singular])];
+        return {
+          OR: variants.flatMap((v) => [
+            { name: containsQuery(v) },
+            { description: containsQuery(v) },
+            { brand: containsQuery(v) },
+            { tags: containsQuery(v) },
+            { category: { name: containsQuery(v) } },
+            { category: { slug: containsQuery(v) } },
+            { category: { parent: { name: containsQuery(v) } } },
+          ]),
+        };
+      });
+    }
   }
   if (filters.category) {
     // A parent category matches products in all of its descendants, at any

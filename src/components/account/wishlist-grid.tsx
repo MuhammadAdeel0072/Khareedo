@@ -10,6 +10,7 @@ import { RatingStars } from "@/components/products/rating-stars";
 import { formatPKR, discountPercent } from "@/lib/utils";
 import type { WishlistRow } from "@/services/wishlist.service";
 import { ProductImage } from "@/components/products/product-image";
+import { dispatchWishlistUpdated } from "@/components/products/wishlist-count-badge";
 
 export function WishlistGrid({ initial }: { initial: WishlistRow[] }) {
   const [items, setItems] = useState(initial);
@@ -28,6 +29,7 @@ export function WishlistGrid({ initial }: { initial: WishlistRow[] }) {
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error ?? "Could not remove");
         setItems((prev) => prev.filter((i) => i.productId !== productId));
+        dispatchWishlistUpdated(typeof data.count === "number" ? data.count : undefined, -1);
         toast.success("Removed from wishlist");
       } catch {
         toast.error("Could not remove from wishlist");

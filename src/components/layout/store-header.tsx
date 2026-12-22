@@ -6,19 +6,14 @@ import { Logo } from "@/components/layout/logo";
 import { SearchBar } from "@/components/layout/search-bar";
 import { UserMenu } from "@/components/layout/user-menu";
 import { NavLink } from "@/components/layout/nav-link";
+import { CategoryNavItem } from "@/components/layout/category-nav-item";
 import { getWishlistCount } from "@/services/wishlist.service";
 import { CartCountBadge } from "@/components/cart/cart-count-badge";
+import { WishlistCountBadge } from "@/components/products/wishlist-count-badge";
 import { WhatsAppIcon } from "@/components/layout/whatsapp-icon";
 import { buildWhatsAppUrl } from "@/lib/whatsapp-messages";
 import { getCategoryTree, type CategoryNode } from "@/services/categories.service";
 import type { StoreSettings } from "@/services/settings.service";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { ChevronDown } from "lucide-react";
 import { getCartCount } from "@/services/cart.service";
 import { getSessionUser } from "@/lib/auth-guard";
 import { formatPKR } from "@/lib/utils";
@@ -82,7 +77,7 @@ export async function StoreHeader({ settings }: { settings: StoreSettings }) {
                 href="/account/wishlist"
                 className="relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-md px-2 text-muted-foreground transition-colors hover:text-primary"
               >
-                <span className="relative"><Heart className="h-5 w-5" aria-hidden="true" />{wishlistCount > 0 && <span aria-label={`${wishlistCount} wishlist items`} className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">{wishlistCount}</span>}</span>
+                <span className="relative"><Heart className="h-5 w-5" aria-hidden="true" /><WishlistCountBadge initialCount={wishlistCount} /></span>
                 <span className="text-[11px] font-medium max-[399px]:sr-only">Wishlist</span>
               </Link>
               <Link
@@ -164,26 +159,7 @@ function CategoryNav({ categories }: { categories: CategoryNode[] }) {
             </li>
             {categories.map((cat) => (
               <li key={cat.id}>
-                {cat.children.length > 0 ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger className="flex items-center gap-1 rounded-md px-3 py-1.5 outline-none transition-colors hover:bg-accent hover:text-accent-foreground">
-                      {cat.name}
-                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="w-56">
-                      <DropdownMenuItem asChild>
-                        <Link href={`/products?category=${cat.slug}`}>All {cat.name}</Link>
-                      </DropdownMenuItem>
-                      {cat.children.map((child) => (
-                        <DropdownMenuItem key={child.id} asChild>
-                          <Link href={`/products?category=${child.slug}`}>{child.name}</Link>
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : (
-                  <NavLink href={`/products?category=${cat.slug}`} className="rounded-md px-3 py-1.5 transition-colors hover:bg-accent hover:text-accent-foreground">{cat.name}</NavLink>
-                )}
+                <CategoryNavItem cat={cat} />
               </li>
             ))}
             <li className="ml-auto">
@@ -208,18 +184,19 @@ function CategoryNav({ categories }: { categories: CategoryNode[] }) {
       >
         <ul className="flex w-max items-center gap-2 px-4 py-2.5 text-[13px] font-medium text-foreground/80">
           <li>
-            <Link href="/products" className="block whitespace-nowrap rounded-full bg-primary px-4 py-2 text-primary-foreground">
+            <NavLink href="/products" className="block whitespace-nowrap rounded-full border bg-card px-4 py-2 transition-colors hover:bg-accent hover:text-accent-foreground" activeClassName="bg-primary text-primary-foreground border-primary">
               Shop All
-            </Link>
+            </NavLink>
           </li>
           {categories.map((cat) => (
             <li key={cat.id}>
-              <Link
+              <NavLink
                 href={`/products?category=${cat.slug}`}
                 className="block whitespace-nowrap rounded-full border bg-card px-4 py-2 transition-colors hover:bg-accent hover:text-accent-foreground"
+                activeClassName="bg-primary text-primary-foreground border-primary"
               >
                 {cat.name}
-              </Link>
+              </NavLink>
             </li>
           ))}
           <li>

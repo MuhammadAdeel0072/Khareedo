@@ -57,16 +57,16 @@ export async function getWishlist(userId: string): Promise<WishlistRow[]> {
   }));
 }
 
-export async function toggleWishlist(userId: string, productId: string): Promise<{ added: boolean }> {
+export async function toggleWishlist(userId: string, productId: string): Promise<{ added: boolean; count: number }> {
   const existing = await db.wishlistItem.findUnique({
     where: { userId_productId: { userId, productId } },
   });
   if (existing) {
     await db.wishlistItem.delete({ where: { id: existing.id } });
-    return { added: false };
+    return { added: false, count: await getWishlistCount(userId) };
   }
   await db.wishlistItem.create({ data: { userId, productId } });
-  return { added: true };
+  return { added: true, count: await getWishlistCount(userId) };
 }
 
 export async function getWishlistProductIds(userId: string): Promise<string[]> {
