@@ -7,6 +7,7 @@ const dbMock = vi.hoisted(() => ({ productFindMany: vi.fn(), promotionFindMany: 
 vi.mock("@/lib/db", () => ({
   db: {
     product: { findMany: dbMock.productFindMany },
+    review: { groupBy: vi.fn(async () => []) },
     promotion: { findMany: dbMock.promotionFindMany },
   },
 }));
@@ -144,7 +145,7 @@ describe("homepage request dependencies and personalization", () => {
 
 const catalogProduct = {
   id: "fixture", name: "Fixture", slug: "fixture", price: 1234, comparePrice: null,
-  brand: null, rating: 4.2, reviewCount: 3, status: "PUBLISHED", isFeatured: true,
+  brand: null, rating: 0, reviewCount: 0, status: "PUBLISHED", isFeatured: true,
   createdAt: new Date("2026-11-04T12:00:00+00:00"),
   category: { name: "Fixture", slug: "fixture" },
   images: [{ url: "/fixture.png" }],
@@ -191,7 +192,7 @@ describe("live homepage catalogue batch", () => {
     // The same product may appear in both lists, mapped through the shared view model.
     expect(result.featured[0]).toEqual({
       id: "fixture", name: "Fixture", slug: "fixture", price: 1234, comparePrice: null,
-      brand: null, rating: 4.2, reviewCount: 3, isFeatured: true, status: "PUBLISHED",
+      brand: null, rating: 0, reviewCount: 0, isFeatured: true, status: "PUBLISHED",
       image: "/fixture.png", stock: 0, categoryName: "Fixture", categorySlug: "fixture",
       createdAt: catalogProduct.createdAt,
     });

@@ -123,7 +123,7 @@ export default async function AccountPage() {
                 <span className="font-medium text-foreground">{a.fullName}</span> · {a.phone}
                 <br />
                 {a.line1}
-                {a.line2 ? `, ${a.line2}` : ""}, {a.city}, {a.province} {a.postalCode ?? ""}
+                {a.line2 ? `, ${a.line2}` : ""}, {a.city}, {a.province}{a.postalCode ? ` ${a.postalCode}` : ""}
               </p>
             ))}
         </section>

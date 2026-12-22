@@ -122,7 +122,7 @@ export function ProductFilters({
         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>{formatPKR(priceRange[0])}</span>
           <span>to</span>
-          <span>{priceRange[1] >= maxPrice ? `${formatPKR(maxPrice)}+` : formatPKR(priceRange[1])}</span>
+          <span>{priceRange[1] >= maxPrice ? formatPKR(maxPrice) : formatPKR(priceRange[1])}</span>
         </div>
         <Button size="sm" className="mt-3 w-full" onClick={applyPrice}>
           Apply Price

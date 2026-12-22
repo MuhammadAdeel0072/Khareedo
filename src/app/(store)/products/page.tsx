@@ -141,7 +141,7 @@ export default async function ProductsPage({ searchParams }: PageProps) {
         {/* Desktop sidebar filters — replaced by a bottom-sheet drawer on <lg */}
         <div className="hidden lg:block">
           <Suspense fallback={<FilterSkeleton />}>
-            <ProductFilters categories={categories} brands={brands} maxPrice={maxPrice} totalResults={result.total} />
+            <ProductFilters key={`${category??""}-${brand??""}-${min??""}-${max??""}-${inStockOnly}`} categories={categories} brands={brands} maxPrice={maxPrice} totalResults={result.total} />
           </Suspense>
         </div>
 
@@ -149,13 +149,13 @@ export default async function ProductsPage({ searchParams }: PageProps) {
           <div className="mb-4 flex items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">
               <span className="font-semibold text-foreground">{result.total}</span>{" "}
-              <span className="hidden min-[400px]:inline">products found</span>
+              <span className="hidden min-[400px]:inline">product{result.total === 1 ? "" : "s"} found</span>
               <span className="min-[400px]:hidden">found</span>
             </p>
             <div className="flex items-center gap-2">
               <div className="lg:hidden">
                 <Suspense fallback={null}>
-                  <MobileFilters
+                  <MobileFilters key={`${category??""}-${brand??""}`}
                     categories={categories}
                     brands={brands}
                     maxPrice={maxPrice}

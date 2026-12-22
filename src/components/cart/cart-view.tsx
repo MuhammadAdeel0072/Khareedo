@@ -101,6 +101,9 @@ export function CartView({
       return data.cart as CartDetails;
     }, itemId);
 
+  const confirmRemove = (itemId: string, name: string) => {
+    if (window.confirm(`Remove "${name}" from your cart?`)) removeItem(itemId);
+  };
   const removeItem = (itemId: string) =>
     apply(async () => {
       const res = await fetchWithTimeout("/api/cart", {
@@ -240,13 +243,14 @@ export function CartView({
             </div>
           </div>
         )}
+        {remainingForFree === 0 && cart.items.length > 0 && (<p className="mb-4 rounded-xl border border-primary/30 bg-brand-50 p-3.5 text-sm font-medium" role="status">FREE standard delivery unlocked for this order.</p>)}
         {remainingForFree > 0 && (
           <div className="mb-4 rounded-xl border border-primary/20 bg-brand-50 p-3.5">
             <p className="text-sm">
               <span className="font-semibold text-primary">
                 Add {formatPKR(remainingForFree)} more
               </span>{" "}
-              to unlock <span className="font-semibold">FREE standard delivery</span>
+              to unlock <span className="font-semibold">FREE standard delivery</span> (orders of {formatPKR(freeDeliveryThreshold)} or more; gift wrap does not count)
             </p>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-brand-100">
               <div
@@ -312,7 +316,7 @@ export function CartView({
                     <button
                       type="button"
                       className="flex h-10 w-10 items-center justify-center rounded-l-lg transition hover:bg-muted disabled:opacity-50"
-                      onClick={() => updateQty(item.itemId, item.quantity - 1, item.name)}
+                      onClick={() => item.quantity <= 1 ? confirmRemove(item.itemId, item.name) : updateQty(item.itemId, item.quantity - 1, item.name)}
                       disabled={pendingId === item.itemId}
                       aria-label="Decrease quantity"
                     >
@@ -337,7 +341,7 @@ export function CartView({
                   </div>
                   <button
                     type="button"
-                    onClick={() => removeItem(item.itemId)}
+                    onClick={() => confirmRemove(item.itemId, item.name)}
                     disabled={pendingId === item.itemId}
                     className="flex h-10 items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-destructive disabled:opacity-50"
                     aria-label={`Remove ${item.name} from cart`}
@@ -397,7 +401,7 @@ export function CartView({
           )}
           <div className="flex justify-between">
             <span className="text-muted-foreground">Delivery</span>
-            <span className="text-muted-foreground">Calculated at checkout</span>
+            <span className={remainingForFree === 0 ? "font-semibold text-primary" : "text-muted-foreground"}>{remainingForFree === 0 ? "FREE standard delivery" : "Calculated at checkout"}</span>
           </div>
         </div>
         <Separator className="my-4" />

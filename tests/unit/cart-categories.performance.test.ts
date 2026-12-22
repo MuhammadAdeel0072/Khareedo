@@ -218,11 +218,12 @@ describe.skipIf(process.env.KHAREEDO_DISPOSABLE_SQLITE_TEST !== "1")("cart/categ
     const grandchild = await db.category.create({ data: { name: "Grandchild", slug: `grand-${suffix}`, parentId: first.id } });
     const inactive = await db.category.create({ data: { name: "Inactive", slug: `inactive-${suffix}`, isActive: false } });
     const orphan = await db.category.create({ data: { name: "Orphan", slug: `orphan-${suffix}`, parentId: inactive.id } });
+    await product({ categoryId: grandchild.id });
     const tree = await getCategoryTree();
     const node = tree.find(category => category.id === root.id)!;
     expect(node.children.map(child => child.id)).toEqual([first.id, last.id]);
     // Grandchildren are no longer dropped: the tree is recursive (Phase 3).
-    expect(node.children[0]).toEqual({ id: first.id, name: "First", slug: first.slug, description: "Description", imageUrl: "/child.png", children: [{ id: grandchild.id, name: "Grandchild", slug: grandchild.slug, description: null, imageUrl: null, children: [] }] });
+    expect(node.children[0]).toEqual({ id: first.id, name: "First", slug: first.slug, description: "Description", imageUrl: "/child.png", productCount: 1, children: [{ id: grandchild.id, name: "Grandchild", slug: grandchild.slug, description: null, imageUrl: null, productCount: 1, children: [] }] });
     expect(tree.some(category => category.id === inactive.id || category.id === orphan.id)).toBe(false);
   });
 
@@ -235,8 +236,7 @@ describe.skipIf(process.env.KHAREEDO_DISPOSABLE_SQLITE_TEST !== "1")("cart/categ
     const empty = await db.category.create({ data: { name: `empty-${suffix}`, slug: `empty-${suffix}` } });
     const list = await getCategoriesWithCounts();
     expect(list.find(category => category.id === active.id)?.productCount).toBe(1);
-    // Empty categories are listed too (productCount 0) so the sidebar filter
-    // matches the navigation, which shows them (Phase 3).
-    expect(list.find(category => category.id === empty.id)?.productCount).toBe(0);
+    // Empty categories are hidden from storefront filters/navigation.
+    expect(list.some(category => category.id === empty.id)).toBe(false);
   });
 });

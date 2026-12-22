@@ -59,8 +59,12 @@ export function useListingNavigation(): ListingNavigation {
 export function ListingResults({ children }: { children: React.ReactNode }) {
   const { isPending } = useListingNavigation();
   return (
-    <div aria-busy={isPending} className={cn("transition-opacity motion-reduce:transition-none", isPending && "opacity-50")}>
-      {children}
+    <div aria-busy={isPending} className="relative">
+      {isPending ? (
+        <div role="status" aria-label="Loading products" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-4 xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => <div key={i} className="aspect-[3/4] animate-pulse rounded-xl bg-muted" />)}
+        </div>
+      ) : children}
     </div>
   );
 }

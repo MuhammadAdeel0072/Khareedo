@@ -128,6 +128,16 @@ function toListItem(p: ListRow): ProductListItem {
   };
 }
 
+/** Stored rating/reviewCount can carry imported demo values with no reviews
+ * behind them. Storefront display must derive from APPROVED reviews only. */
+async function withRealRatings<T extends {id:string;rating:number;reviewCount:number}>(rows:T[]):Promise<T[]>{
+ if(!rows.length) return rows;
+ const groups=await db.review.groupBy({by:["productId"],where:{productId:{in:rows.map(r=>r.id)},status:"APPROVED"},_avg:{rating:true},_count:{_all:true}});
+ const byId=new Map(groups.map(g=>[g.productId,{rating:g._avg.rating??0,reviewCount:g._count._all}]));
+ return rows.map(r=>({...r,...(byId.get(r.id)??{rating:0,reviewCount:0})}));
+}
+async function realRating(productId:string){const a=await db.review.aggregate({where:{productId,status:"APPROVED"},_avg:{rating:true},_count:{_all:true}});return{rating:a._avg.rating??0,reviewCount:a._count._all};}
+
 // Case-insensitive text search (perf/system-optimization): PostgreSQL `contains` maps
 // to a case-sensitive LIKE, so the explicit `insensitive` mode is required there. The
 // disposable SQLite test harness rejects the `mode` flag — its LIKE is already
@@ -155,11 +165,17 @@ export async function listProducts(filters: ProductFilters) {
 
   if (filters.q) {
     const q = filters.q.trim();
+    const singular = q.length > 3 && q.endsWith("s") ? q.slice(0, -1) : q;
     where.OR = [
       { name: containsQuery(q) },
+      { name: containsQuery(singular) },
       { description: containsQuery(q) },
       { brand: containsQuery(q) },
       { tags: containsQuery(q) },
+      { category: { name: containsQuery(q) } },
+      { category: { name: containsQuery(singular) } },
+      { category: { slug: containsQuery(q.toLowerCase().replace(/\s+/g, "-")) } },
+      { category: { parent: { name: containsQuery(q) } } },
     ];
   }
   if (filters.category) {
@@ -196,24 +212,22 @@ export async function listProducts(filters: ProductFilters) {
             ? [{ createdAt: "desc" }]
             : [{ isFeatured: "desc" }, { createdAt: "desc" }];
 
-  const [rows, total] = await Promise.all([
-    db.product.findMany({
-      where,
-      select: listSelect,
-      orderBy,
-      skip: (page - 1) * perPage,
-      take: perPage,
-    }),
-    db.product.count({ where }),
-  ]);
-
-  return {
-    items: rows.map(toListItem),
-    total,
-    page,
-    perPage,
-    pages: Math.ceil(total / perPage),
-  };
+  const total = await db.product.count({ where });
+  const pages = Math.ceil(total / perPage);
+  const clampedPage = Math.min(page, Math.max(1, pages));
+  let rows: ListRow[];
+  if (filters.sort === "rating") {
+    const ids = await db.product.findMany({ where, select: { id: true } });
+    const rated = await withRealRatings(ids.map((r) => ({ ...r, rating: 0, reviewCount: 0 })));
+    rated.sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount);
+    const pageIds = rated.slice((clampedPage - 1) * perPage, clampedPage * perPage).map((r) => r.id);
+    const fetched = await db.product.findMany({ where: { id: { in: pageIds } }, select: listSelect });
+    const byId = new Map(fetched.map((r) => [r.id, r]));
+    rows = pageIds.map((id) => byId.get(id)).filter((r): r is ListRow => Boolean(r));
+  } else {
+    rows = await db.product.findMany({ where, select: listSelect, orderBy, skip: (clampedPage - 1) * perPage, take: perPage });
+  }
+  return { items: await withRealRatings(rows.map(toListItem)), total, page: clampedPage, perPage, pages };
 }
 
 export async function getFeaturedProducts(limit = 8): Promise<ProductListItem[]> {
@@ -224,7 +238,7 @@ export async function getFeaturedProducts(limit = 8): Promise<ProductListItem[]>
     orderBy: [{ rating: "desc" }],
     take: limit,
   });
-  return rows.map(toListItem);
+  return withRealRatings(rows.map(toListItem));
 }
 
 export async function getNewArrivals(limit = 8): Promise<ProductListItem[]> {
@@ -235,7 +249,7 @@ export async function getNewArrivals(limit = 8): Promise<ProductListItem[]> {
   orderBy: [{ createdAt: "desc" }],
   take: limit,
 });
-  return rows.map(toListItem);
+  return withRealRatings(rows.map(toListItem));
 }
 
 /**
@@ -281,8 +295,8 @@ export async function getHomepageCatalog() {
     }),
   ]);
   return {
-    featured: featuredRows.map(toListItem),
-    newArrivals: newArrivalRows.map(toListItem),
+    featured: await withRealRatings(featuredRows.map(toListItem)),
+    newArrivals: await withRealRatings(newArrivalRows.map(toListItem)),
     promotions: promotionRows,
   };
 }
@@ -363,6 +377,7 @@ export const getProductBySlug = cache(async (slug: string): Promise<ProductDetai
       select: productDetailSelect,
     });
     if (!p) return null;
+    const real = await realRating(p.id);
     return {
       id: p.id,
       name: p.name,
@@ -373,8 +388,8 @@ export const getProductBySlug = cache(async (slug: string): Promise<ProductDetai
       price: p.price,
       comparePrice: p.comparePrice,
       status: p.status,
-      rating: p.rating,
-      reviewCount: p.reviewCount,
+      rating: real.rating,
+      reviewCount: real.reviewCount,
       tags: (p.tags ?? "").split(",").map((t) => t.trim()).filter(Boolean),
       images: p.images.map((i) => ({ url: i.url, alt: i.alt ?? p.name })),
       stock: totalProductStock(p.inventory),
@@ -412,7 +427,7 @@ export async function getRelatedProducts(
       orderBy: [{ rating: "desc" }],
       take: limit,
     });
-    return rows.map(toListItem);
+    return withRealRatings(rows.map(toListItem));
   });
 }
 

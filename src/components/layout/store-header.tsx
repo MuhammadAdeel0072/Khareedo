@@ -5,6 +5,8 @@ import { Heart, ShoppingCart, Truck, ShieldCheck, RotateCcw, Lock, Headset } fro
 import { Logo } from "@/components/layout/logo";
 import { SearchBar } from "@/components/layout/search-bar";
 import { UserMenu } from "@/components/layout/user-menu";
+import { NavLink } from "@/components/layout/nav-link";
+import { getWishlistCount } from "@/services/wishlist.service";
 import { CartCountBadge } from "@/components/cart/cart-count-badge";
 import { WhatsAppIcon } from "@/components/layout/whatsapp-icon";
 import { buildWhatsAppUrl } from "@/lib/whatsapp-messages";
@@ -30,7 +32,7 @@ import {
 export async function StoreHeader({ settings }: { settings: StoreSettings }) {
   const requestId = getPerformanceRequestId();
   return withPerformanceTiming("page.store-header", async () => {
-    const [categories, user, cartCount] = await Promise.all([
+    const [categories, user, cartCount, wishlistCount] = await Promise.all([
       withPerformanceMeasurement(
         "homepage.header.categories",
         getCategoryTree,
@@ -46,6 +48,7 @@ export async function StoreHeader({ settings }: { settings: StoreSettings }) {
         getCartCount,
         requestId
       ),
+      getSessionUser().then((u) => (u ? getWishlistCount(u.id) : 0)),
     ]);
 
     return (
@@ -79,7 +82,7 @@ export async function StoreHeader({ settings }: { settings: StoreSettings }) {
                 href="/account/wishlist"
                 className="relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-md px-2 text-muted-foreground transition-colors hover:text-primary"
               >
-                <Heart className="h-5 w-5" aria-hidden="true" />
+                <span className="relative"><Heart className="h-5 w-5" aria-hidden="true" />{wishlistCount > 0 && <span aria-label={`${wishlistCount} wishlist items`} className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">{wishlistCount}</span>}</span>
                 <span className="text-[11px] font-medium max-[399px]:sr-only">Wishlist</span>
               </Link>
               <Link
@@ -154,14 +157,10 @@ function CategoryNav({ categories }: { categories: CategoryNode[] }) {
         <div className="container-khd">
           <ul className="flex h-11 items-center gap-1 text-[13.5px] font-medium text-foreground/80">
             <li>
-              <Link href="/" className="rounded-md bg-accent px-3 py-1.5 text-accent-foreground">
-                Home
-              </Link>
+              <NavLink href="/" className="rounded-md px-3 py-1.5 transition-colors hover:bg-accent hover:text-accent-foreground">Home</NavLink>
             </li>
             <li>
-              <Link href="/products" className="rounded-md px-3 py-1.5 transition-colors hover:bg-accent hover:text-accent-foreground">
-                Shop All
-              </Link>
+              <NavLink href="/products" className="rounded-md px-3 py-1.5 transition-colors hover:bg-accent hover:text-accent-foreground">Shop All</NavLink>
             </li>
             {categories.map((cat) => (
               <li key={cat.id}>
@@ -183,12 +182,7 @@ function CategoryNav({ categories }: { categories: CategoryNode[] }) {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : (
-                  <Link
-                    href={`/products?category=${cat.slug}`}
-                    className="rounded-md px-3 py-1.5 transition-colors hover:bg-accent hover:text-accent-foreground"
-                  >
-                    {cat.name}
-                  </Link>
+                  <NavLink href={`/products?category=${cat.slug}`} className="rounded-md px-3 py-1.5 transition-colors hover:bg-accent hover:text-accent-foreground">{cat.name}</NavLink>
                 )}
               </li>
             ))}

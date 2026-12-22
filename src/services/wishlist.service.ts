@@ -38,6 +38,8 @@ export async function getWishlist(userId: string): Promise<WishlistRow[]> {
       },
     },
   });
+  const groups = rows.length ? await db.review.groupBy({ by: ["productId"], where: { productId: { in: rows.map((r) => r.product.id) }, status: "APPROVED" }, _avg: { rating: true }, _count: { _all: true } }) : [];
+  const real = new Map(groups.map((g) => [g.productId, { rating: g._avg.rating ?? 0, reviewCount: g._count._all }]));
   return rows.map((r) => ({
     itemId: r.id,
     productId: r.product.id,
@@ -46,8 +48,8 @@ export async function getWishlist(userId: string): Promise<WishlistRow[]> {
     price: r.product.price,
     comparePrice: r.product.comparePrice,
     image: r.product.images[0]?.url ?? null,
-    rating: r.product.rating,
-    reviewCount: r.product.reviewCount,
+    rating: real.get(r.product.id)?.rating ?? 0,
+    reviewCount: real.get(r.product.id)?.reviewCount ?? 0,
     // Wishlist stays product-level (Chunk 8 — D12): no per-variant
     // wishlist. Stock is the total across the product-level row and all
     // variant rows — the item is "in stock" while any row has stock.

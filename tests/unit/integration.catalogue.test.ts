@@ -559,9 +559,10 @@ describe.skipIf(process.env.KHAREEDO_DISPOSABLE_SQLITE_TEST !== "1")("catalogue 
     expect(byGrandchild.items.some((p) => p.id === item.id)).toBe(true);
   });
 
-  it("carries root images and lists empty categories in the sidebar counts", async () => {
+  it("carries root images and hides empty categories from sidebar counts", async () => {
     const root = await category({ imageUrl: "/root.png" });
     const empty = await category();
+    await product({ categoryId: root.id });
     await category({ isActive: false });
 
     const tree = await getCategoryTree();
@@ -569,8 +570,7 @@ describe.skipIf(process.env.KHAREEDO_DISPOSABLE_SQLITE_TEST !== "1")("catalogue 
 
     const counts = await getCategoriesWithCounts();
     expect(counts.find((c) => c.id === root.id)?.imageUrl).toBe("/root.png");
-    expect(counts.find((c) => c.id === empty.id)?.productCount).toBe(0);
-    expect(counts.some((c) => c.id === empty.id)).toBe(true);
+    expect(counts.some((c) => c.id === empty.id)).toBe(false);
   });
 
   it("lists brands and computes a data-driven price cap from live products", async () => {

@@ -164,7 +164,9 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
 
           <Separator className="my-5" />
 
-          <p className="text-sm leading-7 text-foreground/85">{product.description}</p>
+          {product.description.length > 280 ? (
+            <details className="group"><summary className="cursor-pointer text-sm font-medium text-primary">Read full description</summary><p className="mt-2 text-sm leading-7 text-foreground/85">{product.description}</p></details>
+          ) : <p className="text-sm leading-7 text-foreground/85">{product.description}</p>}
 
           {product.tags.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-1.5">

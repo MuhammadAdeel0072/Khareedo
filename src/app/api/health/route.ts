@@ -64,11 +64,12 @@ export function evaluateHealthStatus(
   databaseOk: boolean,
   workerStatus: WorkerHeartbeatStatus,
   outboxStatus: WorkerHeartbeatStatus = "healthy",
+  cronMode = false,
 ): HealthStatus {
   if (!databaseOk) return "down";
-  return workerStatus === "healthy" && outboxStatus === "healthy"
-    ? "ok"
-    : "degraded";
+  // On Vercel workers run via Cron, not in-process heartbeats.
+  if (cronMode) return "ok";
+  return workerStatus === "healthy" && outboxStatus === "healthy" ? "ok" : "degraded";
 }
 
 /** Pure payload builder — exported so the status mapping is unit-testable. */
@@ -79,7 +80,7 @@ export function buildHealthPayload(
   nowMs: number = Date.now(),
 ): HealthPayload {
   return {
-    status: evaluateHealthStatus(database.status === "ok", worker.status, outbox.status),
+    status: evaluateHealthStatus(database.status === "ok", worker.status, outbox.status, Boolean(process.env.VERCEL)),
     timestamp: new Date(nowMs).toISOString(),
     checks: { database, worker, outbox },
   };

@@ -144,6 +144,7 @@ export function PdpActions({
             />
           )}
         </div>
+        {inStock && <p className="mt-2 text-xs text-muted-foreground">Buy Now adds this item to your existing cart and takes you to checkout.</p>}
       </div>
 
       {!actionsInView && (

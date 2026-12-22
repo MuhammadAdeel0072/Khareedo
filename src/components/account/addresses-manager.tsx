@@ -100,11 +100,15 @@ export function AddressesManager({ initial }: { initial: AddressRow[] }) {
   }
   function set(field: keyof Draft, value: string | boolean) {
     setDraft((d) => (d ? { ...d, [field]: value } : d));
+    setErrors((prev) => { const next = { ...prev }; delete next[field]; delete next._; return next; });
   }
 
   function save(e: React.FormEvent) {
     e.preventDefault();
     if (!draft) return;
+    const knownCityProvince: Record<string, string> = { karachi: "Sindh", hyderabad: "Sindh", lahore: "Punjab", islamabad: "Islamabad Capital Territory", rawalpindi: "Punjab", peshawar: "Khyber Pakhtunkhwa", quetta: "Balochistan", multan: "Punjab", faisalabad: "Punjab" };
+    const expected = knownCityProvince[draft.city.trim().toLowerCase()];
+    if (expected && draft.province !== expected) { setErrors({ province: `${draft.city} is in ${expected}. Please select ${expected}.` }); return; }
     startTransition(async () => {
       try {
         const res = await fetch(
@@ -203,7 +207,7 @@ export function AddressesManager({ initial }: { initial: AddressRow[] }) {
                     {a.line1}
                     {a.line2 ? `, ${a.line2}` : ""}
                     <br />
-                    {a.city}, {a.province} {a.postalCode ?? ""}
+                    {a.city}, {a.province}{a.postalCode ? ` ${a.postalCode}` : ""}
                     <br />
                     {a.phone}
                   </p>
@@ -252,7 +256,7 @@ export function AddressesManager({ initial }: { initial: AddressRow[] }) {
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">Phone</Label>
-                <Input value={draft.phone} onChange={(e) => set("phone", e.target.value)} placeholder="0300 1234567" inputMode="tel" className="mt-1.5" aria-invalid={Boolean(errors.phone)} />
+                <Input value={draft.phone} onChange={(e) => set("phone", e.target.value)} placeholder="e.g. 0300 1234567" inputMode="tel" className="mt-1.5" aria-invalid={Boolean(errors.phone)} />
                 {errors.phone && <p className="mt-1 text-xs text-destructive" role="alert">{errors.phone}</p>}
               </div>
               <div>
@@ -298,7 +302,7 @@ export function AddressesManager({ initial }: { initial: AddressRow[] }) {
                   {errors._}
                 </p>
               )}
-              <div className="flex justify-end gap-2 sm:col-span-2">
+              <div className="sticky bottom-0 flex justify-end gap-2 bg-background py-2 sm:col-span-2">
                 <Button type="button" variant="ghost" onClick={close}>
                   <X className="mr-1 h-4 w-4" /> Cancel
                 </Button>

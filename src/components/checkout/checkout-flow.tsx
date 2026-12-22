@@ -619,7 +619,7 @@ export function CheckoutFlow({
                       {a.line1}
                       {a.line2 ? `, ${a.line2}` : ""}
                       <br />
-                      {a.city}, {a.province} {a.postalCode ?? ""}
+                      {a.city}, {a.province}{a.postalCode ? ` ${a.postalCode}` : ""}
                     </span>
                   </Label>
                 ))}
@@ -649,7 +649,7 @@ export function CheckoutFlow({
                   <Input
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    placeholder="0300 1234567"
+                    placeholder="e.g. 0300 1234567"
                     inputMode="tel"
                     autoComplete="tel"
                   />
@@ -707,7 +707,7 @@ export function CheckoutFlow({
                   <Input
                     value={form.postalCode ?? ""}
                     onChange={(e) => setForm({ ...form, postalCode: e.target.value })}
-                    placeholder="54000"
+                    placeholder="e.g. 54000"
                     inputMode="numeric"
                     autoComplete="postal-code"
                   />
@@ -1030,7 +1030,7 @@ export function CheckoutFlow({
       {/* ─── Summary sidebar (server quote) ─── */}
       <div className="order-1 h-fit min-w-0 rounded-xl border p-4 sm:p-5 lg:sticky lg:top-40 lg:order-2 lg:col-start-2 lg:row-start-1" aria-live="polite">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">Order Summary</h2>
+          <h2 className="text-lg font-bold">Order Summary</h2>{step === 4 && <p className="mt-1 text-xs text-muted-foreground">You can still adjust quantities or coupon here before confirming.</p>}
           <span className="text-sm text-muted-foreground">
             {quoting ? cartState.itemCount : quote?.itemCount ?? cartState.itemCount} item{cartState.itemCount === 1 ? "" : "s"}
           </span>
@@ -1057,7 +1057,7 @@ export function CheckoutFlow({
                       type="button"
                       className="flex h-9 w-9 items-center justify-center rounded-l-md transition hover:bg-muted disabled:opacity-40"
                       onClick={() => updateQuantity(item.itemId, item.quantity - 1)}
-                      disabled={placing || paymentAttemptInitiated || updatingItemId !== null || giftWrapPendingId !== null || item.quantity <= 1}
+                      disabled={ placing || paymentAttemptInitiated || updatingItemId !== null || giftWrapPendingId !== null || item.quantity <= 1}
                       aria-label={`Decrease quantity of ${item.name}`}
                     >
                       <Minus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1073,7 +1073,7 @@ export function CheckoutFlow({
                       type="button"
                       className="flex h-9 w-9 items-center justify-center rounded-r-md transition hover:bg-muted disabled:opacity-40"
                       onClick={() => updateQuantity(item.itemId, item.quantity + 1)}
-                      disabled={placing || paymentAttemptInitiated || updatingItemId !== null || giftWrapPendingId !== null || item.quantity >= item.stock}
+                      disabled={ placing || paymentAttemptInitiated || updatingItemId !== null || giftWrapPendingId !== null || item.quantity >= item.stock}
                       aria-label={`Increase quantity of ${item.name}`}
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1110,7 +1110,7 @@ export function CheckoutFlow({
               id="coupon"
               value={couponInput}
               onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-              placeholder="e.g. WELCOME10"
+              placeholder="Enter coupon code"
               className="h-10 uppercase"
               disabled={placing || paymentAttemptInitiated}
             />
@@ -1124,8 +1124,8 @@ export function CheckoutFlow({
             </Button>
           </form>
           {couponCode && (
-            <div className="mt-2 flex items-center justify-between rounded-md bg-brand-50 px-2.5 py-1.5 text-xs">
-              <span className="flex items-center gap-1 font-medium text-primary">
+            <div className={`mt-2 flex items-center justify-between rounded-md px-2.5 py-1.5 text-xs ${quote?.couponError ? "bg-destructive/10" : "bg-brand-50"}`}>
+              <span className={`flex items-center gap-1 font-medium ${quote?.couponError ? "text-destructive" : "text-primary"}`}>
                 <Tag className="h-3 w-3" /> {couponCode}
                 {quote?.couponApplied !== couponCode && !quote?.couponError && (
                   <span className="font-normal text-muted-foreground">— checking…</span>
@@ -1145,7 +1145,7 @@ export function CheckoutFlow({
               </button>
             </div>
           )}
-          {quote?.couponError && (
+          {couponCode && quote?.couponError && (
             <p className="mt-1.5 text-xs font-medium text-destructive" role="alert">{quote.couponError}</p>
           )}
         </div>
@@ -1153,7 +1153,7 @@ export function CheckoutFlow({
         <Separator className="my-4" />
 
         <div className="space-y-2.5 text-sm">
-          <Row label="Subtotal" value={quoteError ? "—" : formatPKR(quote?.subtotal ?? 0)} />
+          <Row label="Subtotal" value={quoteError ? "—" : quote === null ? "Updating…" : formatPKR(quote.subtotal)} />
           {(quote?.discountTotal ?? 0) > 0 && (
             <Row label={`Discount${quote?.couponApplied ? ` (${quote.couponApplied})` : quote?.promotionApplied ? ` (${quote.promotionApplied})` : ""}`} value={`− ${formatPKR(quote!.discountTotal)}`} accent />
           )}

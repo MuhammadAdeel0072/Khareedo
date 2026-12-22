@@ -213,6 +213,8 @@ describe("GET /api/health", () => {
     expect(evaluateHealthStatus(true, "stale")).toBe("degraded");
     expect(evaluateHealthStatus(true, "failing")).toBe("degraded");
     expect(evaluateHealthStatus(true, "not_started")).toBe("degraded");
+    expect(evaluateHealthStatus(true, "not_started", "not_started", true)).toBe("ok");
+    expect(evaluateHealthStatus(false, "not_started", "not_started", true)).toBe("down");
     expect(evaluateHealthStatus(true, "stopped")).toBe("degraded");
     // One unhealthy worker degrades the result, whichever it is.
     expect(evaluateHealthStatus(true, "healthy", "stale")).toBe("degraded");

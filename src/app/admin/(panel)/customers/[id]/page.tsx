@@ -71,7 +71,7 @@ export default async function AdminCustomerPage({
                   {a.line1}
                   {a.line2 ? `, ${a.line2}` : ""}
                   <br />
-                  {a.city}, {a.province} {a.postalCode ?? ""} · {a.phone}
+                  {a.city}, {a.province}{a.postalCode ? ` ${a.postalCode}` : ""} · {a.phone}
                 </li>
               ))}
             </ul>

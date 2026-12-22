@@ -175,6 +175,7 @@
   }
   .trust-marquee-viewport {
     overflow: hidden;
+    mask-image: linear-gradient(to right, transparent, black 2rem, black calc(100% - 2rem), transparent);
   }
   .trust-marquee-track {
     animation: trust-marquee 28s linear infinite;

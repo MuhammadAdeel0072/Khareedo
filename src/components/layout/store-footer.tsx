@@ -19,7 +19,7 @@ export function StoreFooter({
       {/* Trust strip */}
       <div className="border-b bg-background">
         <div className="container-khd grid grid-cols-2 gap-4 py-6 md:grid-cols-5">
-          <TrustBadge icon={<Truck className="h-6 w-6" />} title="Free Delivery" desc={`On orders above ${formatPKR(settings.free_delivery_threshold)}`} />
+          <TrustBadge icon={<Truck className="h-6 w-6" />} title="Free Delivery" desc={`On orders of ${formatPKR(settings.free_delivery_threshold)}`} />
           <TrustBadge icon={<ShieldCheck className="h-6 w-6" />} title="Secure Payments" desc="Cash on Delivery available" />
           <TrustBadge icon={<RotateCcw className="h-6 w-6" />} title="Easy Returns" desc="Hassle-free within 7 days" />
           <TrustBadge icon={<Headset className="h-6 w-6" />} title="Customer Support" desc="We're here to help" />
@@ -27,7 +27,7 @@ export function StoreFooter({
         </div>
       </div>
 
-      <div className="container-khd grid gap-8 py-10 md:grid-cols-2 lg:grid-cols-4">
+      <div className="container-khd grid gap-8 py-10 md:grid-cols-2 lg:grid-cols-5">
         <div>
           <Logo />
           <p className="mt-4 max-w-xs text-sm leading-6 text-muted-foreground">
@@ -64,12 +64,25 @@ export function StoreFooter({
           </ul>
         </nav>
 
+        <nav aria-label="Help links">
+          <h3 className="mb-3 text-sm font-bold uppercase tracking-wide">Help</h3>
+          <ul className="space-y-2 text-sm text-muted-foreground">
+            <li><Link href="/about" className="hover:text-primary">About Us</Link></li>
+            <li><Link href="/faq" className="hover:text-primary">FAQ</Link></li>
+            <li><Link href="/shipping" className="hover:text-primary">Shipping</Link></li>
+            <li><Link href="/returns" className="hover:text-primary">Returns</Link></li>
+            <li><Link href="/privacy" className="hover:text-primary">Privacy Policy</Link></li>
+            <li><Link href="/terms" className="hover:text-primary">Terms of Service</Link></li>
+            <li><Link href="/contact" className="hover:text-primary">Contact Us</Link></li>
+          </ul>
+        </nav>
+
         <div>
           <h3 className="mb-3 text-sm font-bold uppercase tracking-wide">Contact Us</h3>
           <ul className="space-y-2.5 text-sm text-muted-foreground">
             <li className="flex items-start gap-2">
               <Phone className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-              <span>{settings.store_phone}</span>
+              <a href={`tel:${settings.store_phone.replace(/[^+\d]/g, "")}`} className="hover:text-primary">{settings.store_phone}</a>
             </li>
             <li className="flex items-start gap-2">
               <Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
