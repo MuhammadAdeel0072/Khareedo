@@ -12,6 +12,7 @@ export interface CategoryNode {
   slug: string;
   description: string | null;
   imageUrl: string | null;
+  productCount: number;
   children: CategoryNode[];
 }
 
@@ -100,6 +101,7 @@ export async function getCategoryTree(): Promise<CategoryNode[]> {
       slug: category.slug,
       description: category.description,
       imageUrl: category.imageUrl,
+      productCount: category._count.products,
       children: [],
     });
   }
@@ -120,12 +122,13 @@ export async function getCategoryTree(): Promise<CategoryNode[]> {
     node.children = (childrenByParent.get(id) ?? [])
       .map((child) => build(child.id, depth + 1, branchSeen))
       .filter((child): child is CategoryNode => child !== null);
+    node.productCount += node.children.reduce((sum, c) => sum + c.productCount, 0);
     return node;
   };
   return cats
     .filter((c) => !c.parentId)
     .map((c) => build(c.id, 0, new Set()))
-    .filter((node): node is CategoryNode => node !== null);
+    .filter((node): node is CategoryNode => node !== null && node.productCount > 0);
 }
 
 /** Slugs of a category and all of its active descendants (itself first).
@@ -166,13 +169,14 @@ export async function getCategorySubtreeSlugs(slug: string): Promise<string[]> {
  *  empty state instead of pretending the category does not exist. */
 export async function getCategoriesWithCounts() {
   const cats = await getActiveStorefrontCategories();
-  return cats.map((c) => ({
-    id: c.id,
-    name: c.name,
-    slug: c.slug,
-    imageUrl: c.imageUrl,
-    productCount: c._count.products,
-  }));
+  const childrenByParent = new Map<string, typeof cats>();
+  for (const c of cats) if (c.parentId) childrenByParent.set(c.parentId, [...(childrenByParent.get(c.parentId) ?? []), c]);
+  const rollup = (id: string, seen = new Set<string>()): number => {
+    if (seen.has(id)) return 0; seen.add(id);
+    const self = cats.find((c) => c.id === id)?._count.products ?? 0;
+    return self + (childrenByParent.get(id) ?? []).reduce((sum, c) => sum + rollup(c.id, seen), 0);
+  };
+  return cats.map((c) => ({ id: c.id, name: c.name, slug: c.slug, imageUrl: c.imageUrl, productCount: rollup(c.id) })).filter((c) => c.productCount > 0);
 }
 
 export const getCategoryBySlug = cache((slug: string) =>

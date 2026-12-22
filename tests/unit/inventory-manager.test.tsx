@@ -79,7 +79,7 @@ describe("held quantities (M-8c)", () => {
         q="" filter="all" page={1} pages={1} total={1}
       />
     );
-    expect(screen.getByText(/Out of stock — 5 held/i)).toBeTruthy();
+    expect(screen.getAllByText(/^Out of stock$/i).length).toBeGreaterThan(1);
     expect(screen.getByText(/5 held for pending payments/i)).toBeTruthy();
   });
 
@@ -94,6 +94,6 @@ describe("held quantities (M-8c)", () => {
     const { container } = render(
       <InventoryManager initial={[row()]} drift={{ count: 0, items: [] }} q="" filter="all" page={2} pages={3} total={31} />
     );
-    expect(container.textContent).toMatch(/showing page 2 of 3/i);
+    expect(container.textContent).toMatch(/page 2 of 3/i);
   });
 });

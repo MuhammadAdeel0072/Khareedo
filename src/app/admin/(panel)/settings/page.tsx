@@ -1,11 +1,14 @@
 // Admin settings page (FR-44, FR-51).
 import { getSettings } from "@/services/settings.service";
 import { SettingsForm } from "@/components/admin/settings-form";
+import { requireAdminPage } from "@/lib/auth-guard";
+import { isSafepaySandboxSessionConfigured } from "@/lib/safepay/config";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Settings · Admin" };
 
 export default async function AdminSettingsPage() {
+  await requireAdminPage();
   const s = await getSettings();
 
   return (
@@ -17,6 +20,7 @@ export default async function AdminSettingsPage() {
         </p>
       </div>
       <SettingsForm
+        gatewayConfigured={isSafepaySandboxSessionConfigured()}
         initial={{
           store_name: s.store_name,
           store_tagline: s.store_tagline,

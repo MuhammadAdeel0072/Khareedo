@@ -6,12 +6,13 @@ import type { Metadata } from "next";
 import { ProductCard } from "@/components/products/product-card";
 import { ProductFilters } from "@/components/products/product-filters";
 import { MobileFilters } from "@/components/products/mobile-filters";
+import { ListingNavigationProvider, ListingResults } from "@/components/products/listing-navigation";
 import { ProductSort } from "@/components/products/product-sort";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listProducts, getCatalogueBrands, getCatalogueMaxPrice, type ProductListItem } from "@/services/products.service";
 import { getCategoriesWithCounts, getCategoryBySlug } from "@/services/categories.service";
 import { getWishlistProductIds } from "@/services/wishlist.service";
-import { getRequestSession, getSessionUser } from "@/lib/auth-guard";
+import { getSessionUser } from "@/lib/auth-guard";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -135,11 +136,12 @@ export default async function ProductsPage({ searchParams }: PageProps) {
         </p>
       </div>
 
+      <ListingNavigationProvider>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_1fr]">
         {/* Desktop sidebar filters — replaced by a bottom-sheet drawer on <lg */}
         <div className="hidden lg:block">
           <Suspense fallback={<FilterSkeleton />}>
-            <ProductFilters categories={categories} brands={brands} maxPrice={maxPrice} totalResults={result.total} />
+            <ProductFilters key={`${category??""}-${brand??""}-${min??""}-${max??""}-${inStockOnly}`} categories={categories} brands={brands} maxPrice={maxPrice} totalResults={result.total} />
           </Suspense>
         </div>
 
@@ -147,13 +149,13 @@ export default async function ProductsPage({ searchParams }: PageProps) {
           <div className="mb-4 flex items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">
               <span className="font-semibold text-foreground">{result.total}</span>{" "}
-              <span className="hidden min-[400px]:inline">products found</span>
+              <span className="hidden min-[400px]:inline">product{result.total === 1 ? "" : "s"} found</span>
               <span className="min-[400px]:hidden">found</span>
             </p>
             <div className="flex items-center gap-2">
               <div className="lg:hidden">
                 <Suspense fallback={null}>
-                  <MobileFilters
+                  <MobileFilters key={`${category??""}-${brand??""}`}
                     categories={categories}
                     brands={brands}
                     maxPrice={maxPrice}
@@ -163,11 +165,12 @@ export default async function ProductsPage({ searchParams }: PageProps) {
                 </Suspense>
               </div>
               <Suspense fallback={null}>
-                <ProductSort value={sort} />
+                <ProductSort />
               </Suspense>
             </div>
           </div>
 
+          <ListingResults>
           {result.items.length === 0 ? (
             <EmptyState />
           ) : (
@@ -215,8 +218,10 @@ export default async function ProductsPage({ searchParams }: PageProps) {
               )}
             </>
           )}
+          </ListingResults>
         </div>
       </div>
+      </ListingNavigationProvider>
     </div>
   );
 }

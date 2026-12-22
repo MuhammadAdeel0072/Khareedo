@@ -7,8 +7,10 @@ const mocks = vi.hoisted(() => ({
   getSettings: vi.fn(),
   listAddresses: vi.fn(),
   redirect: vi.fn(),
+  safepayConfigured: vi.fn(() => false),
 }));
 
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "localhost:3000" }) }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("@/lib/auth-guard", () => ({ getSessionUser: mocks.getSessionUser }));
 vi.mock("@/services/cart.service", () => ({
@@ -20,7 +22,7 @@ vi.mock("@/services/users.service", () => ({ listAddresses: mocks.listAddresses 
 vi.mock("@/lib/performance-timing", () => ({
   withPerformanceTiming: (_name: string, operation: () => Promise<unknown>) => operation(),
 }));
-vi.mock("@/lib/safepay/config", () => ({ isSafepaySandboxSessionConfigured: () => false }));
+vi.mock("@/lib/safepay/config", () => ({ isSafepaySandboxSessionConfigured: mocks.safepayConfigured }));
 vi.mock("@/components/checkout/checkout-flow", () => ({ CheckoutFlow: () => null }));
 
 import CheckoutPage from "@/app/(store)/checkout/page";
@@ -62,5 +64,7 @@ describe("checkout page authentication", () => {
 
     expect(mocks.mergeGuestCart).toHaveBeenCalledWith("session-customer");
     expect(events.indexOf("merge")).toBeLessThan(events.indexOf("cart"));
+    // Availability is judged for the visitor's own address, as the session route does.
+    expect(mocks.safepayConfigured).toHaveBeenCalledWith(process.env, "http://localhost:3000");
   });
 });

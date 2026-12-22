@@ -8,16 +8,17 @@ import { KeyRound, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fieldValue } from "@/lib/form-values";
 
 export function ResetPasswordForm({ token }: { token: string }) {
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  async function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const password = fieldValue(e.currentTarget, "password");
+    const confirmPassword = fieldValue(e.currentTarget, "confirmPassword");
     setError(null);
     setMessage(null);
     if (password !== confirmPassword) {
@@ -64,8 +65,6 @@ export function ResetPasswordForm({ token }: { token: string }) {
             <Input
               id="password"
               type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               autoComplete="new-password"
               required
@@ -78,8 +77,6 @@ export function ResetPasswordForm({ token }: { token: string }) {
             <Input
               id="confirmPassword"
               type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="••••••••"
               autoComplete="new-password"
               required

@@ -70,7 +70,7 @@ export function ProfileForm({
           id="p-phone"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
-          placeholder="0300 1234567"
+          placeholder="e.g. 0300 1234567"
           inputMode="tel"
           className="mt-1.5 h-11"
           aria-invalid={Boolean(errors.phone)}

@@ -23,7 +23,8 @@ import { ShieldAlert, SearchCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, formatPKR } from "@/lib/utils";
+import { paymentReviewReasonLabel } from "@/lib/constants";
 import type { PaymentReviewCase } from "@/services/payment-review.service";
 
 type PendingAction = "investigate" | "resolve-not-captured" | "resolve-captured";
@@ -115,16 +116,14 @@ export function PaymentReviewQueue({ cases }: { cases: PaymentReviewCase[] }) {
           Payment review
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Managed orders whose checkout closed while a payment may have been
-          payable. Their coupon and inventory holds are retained until you
-          resolve them — nothing here invents what Safepay did. Investigate
-          first, then release the holds or accept the payment.
+          Orders waiting on a payment decision. Investigate first, then resolve.
         </p>
       </div>
 
       {cases.length === 0 ? (
-        <div className="rounded-xl border p-5 text-sm text-muted-foreground">
-          No payments are waiting for review.
+        <div className="rounded-xl border bg-card px-6 py-14 text-center">
+          <p className="font-semibold">No payments waiting for review</p>
+          <p className="mt-1 text-sm text-muted-foreground">New cases will appear here if a checkout closes with a payment still in question.</p>
         </div>
       ) : (
         <ul className="space-y-3">
@@ -141,20 +140,16 @@ export function PaymentReviewQueue({ cases }: { cases: PaymentReviewCase[] }) {
                     >
                       {c.reference}
                     </Link>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {c.orderStatus} · payment {c.paymentStatus}
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {c.customerName} · <span className="font-semibold text-foreground">{formatPKR(c.total)}</span>
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {c.customerEmail}
                       {c.closedAt ? ` · closed ${formatDateTime(c.closedAt)}` : ""}
                     </p>
-                    <p className="mt-1 text-xs">
-                      <span className="font-semibold">Review reason: </span>
-                      {c.reviewReason ?? "—"}
-                      {c.closeReason ? ` · closed as ${c.closeReason}` : ""}
+                    <p className="mt-2">
+                      <Badge variant="secondary">{paymentReviewReasonLabel(c.reviewReason)}</Badge>
                     </p>
-                    {c.reservationExpiresAt && (
-                      <p className="text-xs text-muted-foreground">
-                        Reservation expired {formatDateTime(c.reservationExpiresAt)}
-                      </p>
-                    )}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {c.investigated ? (
@@ -211,6 +206,11 @@ export function PaymentReviewQueue({ cases }: { cases: PaymentReviewCase[] }) {
                   </div>
                 ) : (
                   <div className="mt-3 flex flex-wrap gap-2">
+                    <Button asChild size="sm" variant="secondary">
+                      <Link href={`/admin/orders/${c.orderId}`} aria-label={`View order ${c.reference}`}>
+                        View order
+                      </Link>
+                    </Button>
                     <Button
                       size="sm"
                       variant="outline"

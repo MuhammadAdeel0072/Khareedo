@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { LayoutDashboard, LogOut, Package, User, Heart, MapPin } from "lucide-react";
+import { LayoutDashboard, LogOut, Package, User, Heart, MapPin, Settings } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,7 +50,7 @@ export function UserMenu({
             {initials(name ?? email)}
           </AvatarFallback>
         </Avatar>
-        <span className="max-w-16 truncate text-[11px] font-medium max-[399px]:sr-only">{name?.split(" ")[0] ?? "Account"}</span>
+        <span className="max-w-24 truncate text-[11px] font-medium max-[399px]:sr-only">{name?.split(" ")[0] ?? "Account"}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuLabel className="truncate">
@@ -74,6 +74,9 @@ export function UserMenu({
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => router.push("/account/addresses")}>
           <MapPin className="h-4 w-4" /> Addresses
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => router.push("/account/settings")}>
+          <Settings className="h-4 w-4" /> Settings
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem

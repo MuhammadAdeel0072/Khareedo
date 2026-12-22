@@ -7,6 +7,7 @@ const dbMock = vi.hoisted(() => ({ productFindMany: vi.fn(), promotionFindMany: 
 vi.mock("@/lib/db", () => ({
   db: {
     product: { findMany: dbMock.productFindMany },
+    review: { groupBy: vi.fn(async () => []) },
     promotion: { findMany: dbMock.promotionFindMany },
   },
 }));
@@ -52,7 +53,7 @@ const featured: ProductListItem = {
   id: "featured-fixture", name: "Current price watch", slug: "fixture-watch",
   price: 2199, comparePrice: 2599, brand: "Fixture", rating: 4.5, reviewCount: 8,
   image: "/fixture-watch.png", stock: 3, isFeatured: true, status: "PUBLISHED",
-  createdAt: new Date("2026-11-04T00:00:00Z"), categoryName: "Watches", categorySlug: "watches",
+  createdAt: new Date("2026-11-04T00:00:00Z"), categoryName: "Watches", categorySlug: "watches", categoryId: "cat-watches",
 };
 const arrival = { ...featured, id: "arrival-fixture", name: "Unavailable fixture", stock: 0, price: 1799 };
 const user = { id: "verified-customer", email: "fixture@example.test", name: "Fixture", role: "CUSTOMER" };
@@ -144,9 +145,9 @@ describe("homepage request dependencies and personalization", () => {
 
 const catalogProduct = {
   id: "fixture", name: "Fixture", slug: "fixture", price: 1234, comparePrice: null,
-  brand: null, rating: 4.2, reviewCount: 3, status: "PUBLISHED", isFeatured: true,
+  brand: null, rating: 0, reviewCount: 0, status: "PUBLISHED", isFeatured: true,
   createdAt: new Date("2026-11-04T12:00:00+00:00"),
-  category: { name: "Fixture", slug: "fixture" },
+  category: { id: "cat-fixture", name: "Fixture", slug: "fixture" },
   images: [{ url: "/fixture.png" }],
   // Inventory is a list now (Chunk 8 — D12): one row per (product, variant).
   inventory: [{ variantId: null, quantity: 0 }],
@@ -191,8 +192,8 @@ describe("live homepage catalogue batch", () => {
     // The same product may appear in both lists, mapped through the shared view model.
     expect(result.featured[0]).toEqual({
       id: "fixture", name: "Fixture", slug: "fixture", price: 1234, comparePrice: null,
-      brand: null, rating: 4.2, reviewCount: 3, isFeatured: true, status: "PUBLISHED",
-      image: "/fixture.png", stock: 0, categoryName: "Fixture", categorySlug: "fixture",
+      brand: null, rating: 0, reviewCount: 0, isFeatured: true, status: "PUBLISHED",
+      image: "/fixture.png", stock: 0, categoryName: "Fixture", categorySlug: "fixture", categoryId: "cat-fixture",
       createdAt: catalogProduct.createdAt,
     });
     expect(result.newArrivals).toEqual(result.featured);

@@ -6,7 +6,10 @@ import { AdminLoginForm } from "@/components/admin/admin-login-form";
 import { getSessionUser } from "@/lib/auth-guard";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const metadata: Metadata = { title: "Admin Login" };
+export const metadata: Metadata = {
+  title: "Admin Login",
+  robots: { index: false, follow: false },
+};
 
 export default async function AdminLoginPage() {
   // Read the session through the auth guard (PR-25), not the raw session:

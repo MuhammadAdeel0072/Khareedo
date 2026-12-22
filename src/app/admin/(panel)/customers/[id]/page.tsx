@@ -5,9 +5,10 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { adminGetCustomerById } from "@/services/users.service";
 import { formatPKR, formatDate, formatDateTime } from "@/lib/utils";
-import { STATUS_BADGE_CLASSES } from "@/lib/constants";
+import { STATUS_BADGE_CLASSES, paymentLabel } from "@/lib/constants";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { requireAdminPage } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Customer · Admin" };
@@ -17,6 +18,7 @@ export default async function AdminCustomerPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireAdminPage();
   const { id } = await params;
   const customer = await adminGetCustomerById(id);
   if (!customer) notFound();
@@ -39,11 +41,11 @@ export default async function AdminCustomerPage({
 
       <div className="mb-4 grid gap-4 sm:grid-cols-3">
         <div className="rounded-xl border bg-card p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Orders</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Orders (excl. cancelled)</p>
           <p className="mt-1 text-2xl font-extrabold">{customer.orderCount}</p>
         </div>
         <div className="rounded-xl border bg-card p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Total spent</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Total spent (paid orders)</p>
           <p className="mt-1 text-2xl font-extrabold">{formatPKR(customer.totalSpent)}</p>
         </div>
         <div className="rounded-xl border bg-card p-4">
@@ -69,7 +71,7 @@ export default async function AdminCustomerPage({
                   {a.line1}
                   {a.line2 ? `, ${a.line2}` : ""}
                   <br />
-                  {a.city}, {a.province} {a.postalCode ?? ""} · {a.phone}
+                  {a.city}, {a.province}{a.postalCode ? ` ${a.postalCode}` : ""} · {a.phone}
                 </li>
               ))}
             </ul>
@@ -78,6 +80,7 @@ export default async function AdminCustomerPage({
 
         <div className="rounded-xl border bg-card p-5">
           <h2 className="text-sm font-bold">Recent orders</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">Latest 20, including cancelled</p>
           {customer.orders.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">No orders yet.</p>
           ) : (
@@ -89,7 +92,7 @@ export default async function AdminCustomerPage({
                       {o.reference}
                     </Link>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {formatDateTime(o.createdAt)} · {o.itemCount} item{o.itemCount === 1 ? "" : "s"} · {o.paymentMethod} · {o.paymentStatus}
+                      {formatDateTime(o.createdAt)} · {o.itemCount} item{o.itemCount === 1 ? "" : "s"} · {paymentLabel(o.paymentMethod)} · {paymentLabel(o.paymentStatus)}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">

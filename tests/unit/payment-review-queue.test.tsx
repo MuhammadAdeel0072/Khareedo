@@ -41,6 +41,9 @@ function reviewCase(overrides: Partial<PaymentReviewCase> = {}): PaymentReviewCa
     reference: "KH2601010000001",
     orderStatus: "CANCELLED",
     paymentStatus: "PENDING",
+    customerName: "Test Customer",
+    customerEmail: "test@example.com",
+    total: 5000,
     reviewReason: "PROVIDER_FINALITY_UNVERIFIED",
     closeReason: "CANCELLED",
     closedAt: new Date("2026-01-01T10:00:00.000Z").toISOString(),
@@ -63,13 +66,14 @@ function mockFetch(okPayload: Record<string, unknown>, ok = true) {
 describe("PaymentReviewQueue", () => {
   it("shows an empty state when there are no cases", () => {
     render(<PaymentReviewQueue cases={[]} />);
-    expect(screen.getByText("No payments are waiting for review.")).toBeTruthy();
+    expect(screen.getByText("No payments waiting for review")).toBeTruthy();
   });
 
   it("renders a case with its reason and investigation badge", () => {
     render(<PaymentReviewQueue cases={[reviewCase()]} />);
     expect(screen.getByText("KH2601010000001")).toBeTruthy();
-    expect(screen.getByText(/PROVIDER_FINALITY_UNVERIFIED/)).toBeTruthy();
+    expect(screen.getByText(/Provider final outcome not verified/)).toBeTruthy();
+    expect(screen.queryByText(/PROVIDER_FINALITY_UNVERIFIED/)).toBeNull();
     expect(screen.getByText("not investigated")).toBeTruthy();
   });
 

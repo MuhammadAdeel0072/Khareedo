@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { ORDER_STATUS_TRANSITIONS, STATUS_BADGE_CLASSES, type OrderStatus } from "@/lib/constants";
+import { ORDER_STATUS_TRANSITIONS, STATUS_BADGE_CLASSES, paymentLabel, type OrderStatus } from "@/lib/constants";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -141,7 +141,7 @@ export function AdminOrderView({ order }: { order: AdminOrderDetail }) {
             {order.status}
           </Badge>
           <Badge variant="outline" className={STATUS_BADGE_CLASSES[order.paymentStatus] ?? ""}>
-            {order.paymentMethod === "COD" ? "COD" : order.paymentMethod} · {order.paymentStatus}
+            {paymentLabel(order.paymentMethod)} · {paymentLabel(order.paymentStatus)}
           </Badge>
         </div>
       </div>
@@ -156,15 +156,13 @@ export function AdminOrderView({ order }: { order: AdminOrderDetail }) {
               size="sm"
               variant={s === "CANCELLED" ? "destructive" : "default"}
               onClick={() => {
-                // CANCELLED asks for confirmation (stock-restoration consequences);
-                // SHIPPED asks for carrier/tracking (D4); all other permitted
-                // transitions apply immediately (FR-41)
-                if (s === "CANCELLED") {
-                  setNextStatus(s);
-                } else if (s === "SHIPPED") {
+                // Every transition confirms first (each emails the customer;
+                // Delivered on COD also marks payment PAID). SHIPPED's
+                // carrier/tracking form is its confirmation step.
+                if (s === "SHIPPED") {
                   setShipFormOpen(true);
                 } else {
-                  applyStatus(s);
+                  setNextStatus(s);
                 }
               }}
               disabled={updating}
@@ -345,7 +343,7 @@ export function AdminOrderView({ order }: { order: AdminOrderDetail }) {
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 last:border-b-0 last:pb-0">
                 <div>
                   <p className="text-sm font-medium">
-                    {p.provider === "COD" ? "Cash on Delivery" : p.provider}
+                    {paymentLabel(p.provider)}
                     {p.reference ? <span className="ml-2 font-mono text-xs text-muted-foreground">{p.reference}</span> : null}
                   </p>
                   <p className="text-xs text-muted-foreground">{formatDateTime(p.createdAt)}</p>
@@ -388,27 +386,36 @@ export function AdminOrderView({ order }: { order: AdminOrderDetail }) {
         )}
       </div>
 
-      {/* Cancel confirm */}
-      <AlertDialog open={nextStatus === "CANCELLED"} onOpenChange={(o) => !o && setNextStatus(null)}>
+      {/* Status-change confirm (every transition) */}
+      <AlertDialog open={nextStatus !== null} onOpenChange={(o) => !o && setNextStatus(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Cancel this order?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {nextStatus === "CANCELLED"
+                ? "Cancel this order?"
+                : `Move order to ${nextStatus ? nextStatus.charAt(0) + nextStatus.slice(1).toLowerCase() : ""}?`}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Cancelling will restore the reserved stock to inventory (this
-              order still holds stock). The customer snapshot data is preserved
-              for records.
+              {nextStatus === "CANCELLED"
+                ? "Cancelling will restore the reserved stock to inventory (this order still holds stock). The customer snapshot data is preserved for records."
+                : nextStatus === "DELIVERED" && order.paymentMethod === "COD"
+                  ? "The customer will be emailed. Because this is a Cash on Delivery order, marking it delivered also marks the payment as Paid."
+                  : "The customer will be emailed about this status change."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep Order</AlertDialogCancel>
+            <AlertDialogCancel>Keep current status</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              className={nextStatus === "CANCELLED" ? "bg-destructive text-white hover:bg-destructive/90" : undefined}
+              disabled={updating}
               onClick={(e) => {
                 e.preventDefault();
-                applyStatus("CANCELLED");
+                if (nextStatus) applyStatus(nextStatus);
               }}
             >
-              Cancel Order
+              {nextStatus === "CANCELLED"
+                ? "Cancel Order"
+                : `Mark ${nextStatus ? nextStatus.charAt(0) + nextStatus.slice(1).toLowerCase() : ""}`}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

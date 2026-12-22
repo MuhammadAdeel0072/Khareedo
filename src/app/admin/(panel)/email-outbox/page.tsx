@@ -8,12 +8,15 @@
 // order reference — only the detail page did.)
 // Delivered and discarded rows are deleted by the worker, so they never
 // appear here. URL is the single source of truth: status and page live in
-// the query string. Role + MFA are enforced by the admin panel layout.
+// the query string. The admin role is enforced by the admin panel layout.
 import Link from "next/link";
 import { listEmailOutboxEntries, EMAIL_OUTBOX_STATUSES, emailOutboxOrderReference, emailOutboxTypeLabel } from "@/services/email-outbox.service";
-import { formatDate } from "@/lib/utils";
+import { formatDateTime } from "@/lib/utils";
+import { EmailOutboxRetryButton } from "@/components/admin/email-outbox-retry-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { requireAdminPage } from "@/lib/auth-guard";
+import { sanitizeOutboxError } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Email outbox · Admin" };
@@ -27,6 +30,7 @@ export default async function AdminEmailOutboxPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdminPage();
   const params = await searchParams;
   const status = firstParam(params.status).trim();
   const page = Number(firstParam(params.page) || "1") || 1;
@@ -53,7 +57,7 @@ export default async function AdminEmailOutboxPage({
         <div>
           <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">Email outbox</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {result.total} entr{result.total === 1 ? "y" : "ies"} awaiting delivery or failed.
+            {result.total} entr{result.total === 1 ? "y" : "ies"} awaiting delivery or failed{result.entries.length > 0 ? ` · showing ${(result.page - 1) * result.perPage + 1}–${(result.page - 1) * result.perPage + result.entries.length}` : ""}.
             Delivered emails are removed automatically; failed rows stay here until retried.
           </p>
         </div>
@@ -81,42 +85,60 @@ export default async function AdminEmailOutboxPage({
           No outbox entries match these filters. Failed deliveries will appear here.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full min-w-160 text-left text-sm">
+        <div className="max-w-full overflow-x-auto rounded-lg border">
+          <table className="w-full table-fixed text-left text-sm">
+            <colgroup>
+              <col className="w-[12%]" />
+              <col className="w-[12%]" />
+              <col className="w-[17%]" />
+              <col className="w-[11%]" />
+              <col className="w-[10%]" />
+              <col className="w-[27%]" />
+              <col className="w-[11%]" />
+            </colgroup>
             <thead className="bg-muted/60">
               <tr>
-                <th className="px-3 py-2 font-semibold">When</th>
-                <th className="px-3 py-2 font-semibold">Type</th>
-                <th className="px-3 py-2 font-semibold">Recipient</th>
-                <th className="px-3 py-2 font-semibold">Order</th>
-                <th className="px-3 py-2 font-semibold">Status</th>
-                <th className="px-3 py-2 font-semibold">Attempts</th>
-                <th className="px-3 py-2 font-semibold">Last error</th>
+                <th className="px-2 py-2 font-semibold">When</th>
+                <th className="px-2 py-2 font-semibold">Type</th>
+                <th className="px-2 py-2 font-semibold">Recipient</th>
+                <th className="px-2 py-2 font-semibold">Order</th>
+                <th className="px-2 py-2 font-semibold">Status</th>
+                <th className="px-2 py-2 font-semibold">Last error</th>
+                <th className="px-2 py-2 font-semibold">Action</th>
               </tr>
             </thead>
             <tbody>
               {result.entries.map((entry) => (
                 <tr key={entry.id} className="border-t align-top">
-                  <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
-                    {formatDate(entry.createdAt)}
+                  <td className="break-words px-2 py-2 text-muted-foreground">
+                    {formatDateTime(entry.createdAt)}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="break-words px-2 py-2">
                     <Link href={`/admin/email-outbox/${entry.id}`} className="font-medium hover:underline">
                       {emailOutboxTypeLabel(entry.type)}
                     </Link>
                   </td>
-                  <td className="px-3 py-2 font-mono text-xs">{entry.email}</td>
-                  <td className="px-3 py-2 font-mono text-xs">
+                  <td className="break-all px-2 py-2 font-mono text-xs">{entry.email}</td>
+                  <td className="break-all px-2 py-2 font-mono text-xs">
                     {emailOutboxOrderReference(entry.payload) ?? "—"}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-2 py-2">
                     <Badge variant={entry.status === "FAILED" ? "destructive" : "outline"}>
                       {entry.status}
                     </Badge>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {entry.attempts} attempt{entry.attempts === 1 ? "" : "s"}
+                    </span>
                   </td>
-                  <td className="px-3 py-2">{entry.attempts}</td>
-                  <td className="px-3 py-2 text-muted-foreground">
-                    {entry.lastError ?? "—"}
+                  <td className="break-words px-2 py-2 text-muted-foreground">
+                    {sanitizeOutboxError(entry.lastError)}
+                  </td>
+                  <td className="whitespace-nowrap px-2 py-2">
+                    {entry.status === "FAILED" ? (
+                      <EmailOutboxRetryButton entryId={entry.id} compact />
+                    ) : (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -127,17 +149,17 @@ export default async function AdminEmailOutboxPage({
 
       {totalPages > 1 && (
         <div className="mt-4 flex items-center gap-2">
-          {page > 1 && (
+          {result.page > 1 && (
             <Button variant="outline" asChild>
-              <Link href={buildUrl({ page: page - 1 })}>Previous</Link>
+              <Link href={buildUrl({ page: result.page - 1 })}>Previous</Link>
             </Button>
           )}
           <span className="text-sm text-muted-foreground">
-            Page {page} of {totalPages}
+            Page {result.page} of {totalPages}
           </span>
-          {page < totalPages && (
+          {result.page < totalPages && (
             <Button variant="outline" asChild>
-              <Link href={buildUrl({ page: page + 1 })}>Next</Link>
+              <Link href={buildUrl({ page: result.page + 1 })}>Next</Link>
             </Button>
           )}
         </div>

@@ -1,7 +1,28 @@
+import { networkInterfaces } from "node:os";
 import type { NextConfig } from "next";
 import { buildSecurityHeaders } from "./src/lib/security-headers";
 
+// Development only: `next dev` blocks its own HMR connection for any host other
+// than localhost, which leaves pages un-hydrated on LAN devices: buttons do
+// nothing and sign-in state never updates. Allow the configured app origin and
+// this computer's own network addresses, so a phone on the same Wi-Fi works.
+// `next build`/`start` ignore this option.
+function allowedDevOrigins(): string[] {
+  if (process.env.NODE_ENV === "production") return [];
+  const hosts = Object.values(networkInterfaces())
+    .flatMap((addresses) => addresses ?? [])
+    .filter((address) => address.family === "IPv4" && !address.internal)
+    .map((address) => address.address);
+  try {
+    if (process.env.NEXTAUTH_URL) hosts.push(new URL(process.env.NEXTAUTH_URL).hostname);
+  } catch {
+    // a malformed NEXTAUTH_URL is reported by the auth layer
+  }
+  return hosts;
+}
+
 const nextConfig: NextConfig = {
+  allowedDevOrigins: allowedDevOrigins(),
   // Security response headers + report-only CSP (src/lib/security-headers.ts).
   // Applied to every response Next.js serves (pages, API routes, static
   // assets). HSTS is included only for production builds (NODE_ENV ===
@@ -70,7 +91,10 @@ const nextConfig: NextConfig = {
   },
   outputFileTracingExcludes: {
     "/*": [
-      "./.env",
+      // The generated Prisma client probes process.cwd(), which makes the
+      // tracer include the whole project. Keep secrets and certificates out.
+      "./.env*",
+      "./certs/**",
       "./backups/**",
       "./db/**",
       "./docs/**",

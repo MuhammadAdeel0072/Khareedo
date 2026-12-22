@@ -99,12 +99,16 @@ export function ProductDialog({
   initial,
   categories,
   sku,
+  loading = false,
   onClose,
 }: {
   open: boolean;
   initial: ProductDialogValues;
   categories: Array<{ id: string; name: string }>;
   sku?: string | null;
+  /** Full product details still loading — saving is blocked so a fast
+   * save cannot wipe description/tags that have not arrived yet. */
+  loading?: boolean;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -407,7 +411,7 @@ export function ProductDialog({
             </div>
 
             <div>
-              <Label htmlFor="pd-price">Price (PKR) *</Label>
+              <Label htmlFor="pd-price">Price (Rs) *</Label>
               <Input
                 id="pd-price"
                 type="number"
@@ -499,8 +503,8 @@ export function ProductDialog({
                       ...current,
                       images: current.images.filter((_, j) => j !== i),
                     }))}
-                    className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-background/90 text-destructive opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100"
-                    aria-label={`Remove image ${i + 1}`}
+                    className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-background/90 text-destructive opacity-100 transition lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
+                    aria-label={`Remove image ${i + 1}`} title={`Remove image ${i + 1}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -512,8 +516,8 @@ export function ProductDialog({
                       type="button"
                       disabled={saving || uploading || importing}
                       onClick={() => makePrimary(i)}
-                      className="absolute bottom-1 left-1 flex h-6 items-center gap-1 rounded bg-background/90 px-1.5 text-[10px] font-medium opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100"
-                      aria-label={`Make image ${i + 1} the main image`}
+                      className="absolute bottom-1 left-1 flex h-6 items-center gap-1 rounded bg-background/90 px-1.5 text-[10px] font-medium opacity-100 transition lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
+                      aria-label={`Make image ${i + 1} the main image`} title="Make this the main image"
                     >
                       <Star className="h-3 w-3" />
                       Make main
@@ -619,9 +623,9 @@ export function ProductDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={saving || uploading || importing} className="gap-2">
-              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isEdit ? "Save Changes" : "Create Product"}
+            <Button type="submit" disabled={saving || uploading || importing || loading} className="gap-2">
+              {(saving || loading) && <Loader2 className="h-4 w-4 animate-spin" />}
+              {loading ? "Loading details…" : isEdit ? "Save Changes" : "Create Product"}
             </Button>
           </div>
         </form>

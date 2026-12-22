@@ -7,10 +7,11 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Search } from "lucide-react";
+import { AlertTriangle, Loader2, Package, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { InventoryDriftItem, InventoryDriftReason, InventoryRow } from "@/services/inventory.service";
 
@@ -36,6 +37,7 @@ export function InventoryManager({ initial, drift, q, filter, page, pages, total
   const [rows, setRows] = useState(initial);
   const [editing, setEditing] = useState<Record<string, number | string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [releasing, setReleasing] = useState(false);
   const [, startTransition] = useTransition();
 
   // Builds a URL from explicit parts only — nothing is carried over unless
@@ -97,28 +99,59 @@ export function InventoryManager({ initial, drift, q, filter, page, pages, total
     });
   }
 
+  /** Release expired HELD reservations via the existing maintenance
+   * sweep (provider is consulted first; holds needing review stay held). */
+  function releaseExpired() {
+    if (releasing) return;
+    if (!window.confirm("Release expired stock reservations? Holds that need payment review stay held.")) return;
+    setReleasing(true);
+    startTransition(async () => {
+      try {
+        const res = await fetch("/api/admin/payments/maintenance", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "expire_reservations", limit: 100 }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.error ?? "Release failed");
+        toast.success(
+          `Expired reservations swept: ${data.released ?? 0} released, ${data.reviewRequired ?? 0} kept for review`
+        );
+        router.refresh();
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Could not release expired reservations");
+      } finally {
+        setReleasing(false);
+      }
+    });
+  }
+
   return (
     <div>
       <div className="mb-5">
         <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">Inventory</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          View and update stock levels — stock is re-validated at every order
-          {total > 0 ? <> · {total} product{total === 1 ? "" : "s"}</> : null}
-          {pages > 1 ? <> · showing page {page} of {pages}</> : null}
+          {total > 0 ? <>{total} product{total === 1 ? "" : "s"}</> : "No products"}
+          {pages > 1 ? <> · page {page} of {pages}</> : null}
         </p>
       </div>
 
       {drift.count > 0 && (
         <div className="mb-4 rounded-xl border border-warning/50 bg-warning/10 p-4" role="alert">
-          <p className="text-sm font-bold">
+          <p className="flex items-center gap-2 text-sm font-bold">
+            <AlertTriangle className="h-4 w-4 text-warning" aria-hidden="true" />
             {drift.count} reservation{drift.count === 1 ? "" : "s"} holding stock without a live order
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            These payment holds decremented stock but their orders no longer justify them.
-            Investigate the orders below — the stock stays locked until the hold is released
-            or consumed through payment review.
+            Stock stays locked until each hold is released or resolved in payment review.
           </p>
-          <ul className="mt-3 space-y-1 text-xs">
+          <Button type="button" size="sm" className="mt-3 gap-1.5" onClick={releaseExpired} disabled={releasing}>
+            {releasing && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+            Release expired reservations
+          </Button>
+          <details className="mt-3">
+            <summary className="cursor-pointer text-xs font-semibold text-primary">View affected orders</summary>
+          <ul className="mt-2 space-y-1 text-xs">
             {drift.items.map((item) => (
               <li key={item.reservationId}>
                 <span className="font-semibold">{item.productName}</span> — order{" "}
@@ -130,11 +163,12 @@ export function InventoryManager({ initial, drift, q, filter, page, pages, total
               </li>
             ))}
           </ul>
+          </details>
         </div>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <form action="/admin/inventory" method="get" className="flex max-w-xs flex-1 gap-2" role="search">
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3">
+        <form action="/admin/inventory" method="get" className="flex min-w-56 flex-1 gap-2 sm:max-w-sm" role="search">
           {filter !== "all" && <input type="hidden" name="filter" value={filter} />}
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -166,8 +200,8 @@ export function InventoryManager({ initial, drift, q, filter, page, pages, total
             <tr className="border-b bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <th className="px-4 py-3 font-semibold">Product</th>
               <th className="px-4 py-3 font-semibold">Category</th>
-              <th className="px-4 py-3 font-semibold">Current Stock</th>
-              <th className="px-4 py-3 font-semibold">Set New Stock</th>
+              <th className="px-4 py-3 font-semibold">Stock</th>
+              <th className="px-4 py-3 font-semibold">New stock</th>
               <th className="px-4 py-3 text-right font-semibold">Action</th>
             </tr>
           </thead>
@@ -175,27 +209,29 @@ export function InventoryManager({ initial, drift, q, filter, page, pages, total
             {rows.map((row) => (
               <tr key={rowKey(row)} className="hover:bg-muted/40">
                 <td className="px-4 py-3">
-                  <p className="font-medium">{row.productName}</p>
-                  {row.variantLabel ? (
-                    <p className="text-xs text-muted-foreground">{row.variantLabel}</p>
-                  ) : null}
-                  {row.isLow && !row.isOut && (
-                    <p className="text-xs font-semibold text-warning">Low stock — {row.quantity} left</p>
-                  )}
-                  {row.isOut && (
-                    <p className="text-xs font-semibold text-destructive">
-                      {row.heldQuantity > 0
-                        ? `Out of stock — ${row.heldQuantity} held`
-                        : "Out of stock"}
-                    </p>
-                  )}
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-primary" aria-hidden="true">
+                      <Package className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{row.productName}</p>
+                      {row.variantLabel ? (
+                        <p className="text-xs text-muted-foreground">{row.variantLabel}</p>
+                      ) : null}
+                    </div>
+                    {row.isOut ? (
+                      <Badge variant="destructive" className="shrink-0">Out of stock</Badge>
+                    ) : row.isLow ? (
+                      <Badge variant="outline" className="shrink-0 border-warning/50 text-warning">Low stock</Badge>
+                    ) : null}
+                  </div>
                 </td>
-                <td className="px-4 py-3 text-muted-foreground">{row.category}</td>
+                <td className="px-4 py-3"><span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">{row.category}</span></td>
                 <td className="px-4 py-3">
                   <span className={cn("font-bold", row.isOut ? "text-destructive" : row.isLow ? "text-warning" : "")}>
                     {row.quantity}
                   </span>
-                  <span className="ml-1 text-xs text-muted-foreground">/ low at {row.lowStockThreshold}</span>
+                  <span className="ml-1 text-xs text-muted-foreground">units</span>
                   {row.heldQuantity > 0 && (
                     <p className="text-xs text-muted-foreground">
                       {row.heldQuantity} held for pending payment{row.heldQuantity === 1 ? "" : "s"}

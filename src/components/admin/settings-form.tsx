@@ -32,9 +32,11 @@ export interface SettingsValues {
   instagram_url: string;
 }
 
-export function SettingsForm({ initial }: { initial: SettingsValues }) {
+export function SettingsForm({ initial, gatewayConfigured = false }: { initial: SettingsValues; gatewayConfigured?: boolean }) {
   const router = useRouter();
   const [values, setValues] = useState(initial);
+  const [savedValues, setSavedValues] = useState(initial);
+  const dirty = JSON.stringify(values) !== JSON.stringify(savedValues);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, startTransition] = useTransition();
 
@@ -64,6 +66,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
           toast.error("Please correct the highlighted fields.");
           return;
         }
+        setSavedValues(values);
         toast.success("Settings saved — storefront updated instantly");
         router.refresh();
       } catch {
@@ -73,7 +76,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
   }
 
   return (
-    <form onSubmit={save} className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+    <form onSubmit={save} className="grid grid-cols-1 gap-5 pb-24 lg:grid-cols-2">
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Store Information</CardTitle>
@@ -103,7 +106,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
       <div className="space-y-5">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">WhatsApp (FR-33..37)</CardTitle>
+            <CardTitle className="text-base">WhatsApp</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <Field label="WhatsApp number (digits with country code)" error={errors.whatsapp_number}>
@@ -131,8 +134,15 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
               checked={values.online_payment_enabled}
               onChange={(c) => set("online_payment_enabled", c)}
               label="Online Payments (gateway)"
-              desc="Requires a payment provider + credentials — see docs/SUPABASE-SETUP.md"
+              desc={gatewayConfigured ? "Safepay sandbox is configured on this deployment" : "Safepay is not configured on this deployment yet"}
             />
+            {values.online_payment_enabled && !gatewayConfigured && (
+              <p className="rounded-md bg-warning/10 px-3 py-2 text-xs font-medium text-warning-dark" role="alert">
+                Online payments are switched on, but the payment gateway is not
+                configured on this deployment — customers will not be able to pay
+                online until it is set up. Cash on Delivery is unaffected.
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -142,25 +152,25 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
           <CardTitle className="text-base">Delivery Charges</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3">
-          <Field label="Standard fee (PKR)" error={errors.delivery_fee_standard}>
+          <Field label="Standard fee (Rs)" error={errors.delivery_fee_standard}>
             <Input type="number" min={0} value={values.delivery_fee_standard} onChange={(e) => set("delivery_fee_standard", e.target.value)} />
           </Field>
-          <Field label="Express fee (PKR)" error={errors.delivery_fee_express}>
+          <Field label="Express fee (Rs)" error={errors.delivery_fee_express}>
             <Input type="number" min={0} value={values.delivery_fee_express} onChange={(e) => set("delivery_fee_express", e.target.value)} />
           </Field>
-          <Field label="Free delivery threshold (PKR)" error={errors.free_delivery_threshold}>
+          <Field label="Free delivery threshold (Rs)" error={errors.free_delivery_threshold}>
             <Input type="number" min={0} value={values.free_delivery_threshold} onChange={(e) => set("free_delivery_threshold", e.target.value)} />
           </Field>
           <p className="text-xs text-muted-foreground sm:col-span-3">
             Standard delivery becomes free when the subtotal reaches the threshold. Existing orders
-            keep their recorded delivery fee (BR-15).
+            keep their recorded delivery fee.
           </p>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Gift Wrapping (FR-28..32)</CardTitle>
+          <CardTitle className="text-base">Gift Wrapping</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <Toggle
@@ -169,14 +179,14 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
             label="Enable gift wrapping"
             desc="Customers can opt in during checkout"
           />
-          <Field label="Charge per order (PKR)" error={errors.gift_wrap_charge}>
+          <Field label="Charge per order (Rs)" error={errors.gift_wrap_charge}>
             <Input type="number" min={0} value={values.gift_wrap_charge} onChange={(e) => set("gift_wrap_charge", e.target.value)} />
           </Field>
           <Field label="Description shown at checkout" error={errors.gift_wrap_description}>
             <Input value={values.gift_wrap_description} onChange={(e) => set("gift_wrap_description", e.target.value)} />
           </Field>
           <p className="text-xs text-muted-foreground">
-            One flat charge per order. Updating the charge never changes totals of existing orders (BR-15).
+            One flat charge per order. Updating the charge never changes totals of existing orders.
           </p>
         </CardContent>
       </Card>
@@ -201,8 +211,20 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
         </p>
       )}
 
-      <div className="sticky bottom-4 flex justify-end lg:col-span-2">
-        <Button type="submit" size="lg" disabled={saving} className="gap-2 shadow-lg">
+      <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border bg-card/95 p-3 shadow-lg backdrop-blur lg:col-span-2">
+        <span className="mr-auto text-xs text-muted-foreground" role="status">
+          {dirty ? "Unsaved changes" : "All changes saved"}
+        </span>
+        <Button
+          type="button"
+          size="lg"
+          variant="outline"
+          disabled={!dirty || saving}
+          onClick={() => { setValues(savedValues); setErrors({}); }}
+        >
+          Cancel changes
+        </Button>
+        <Button type="submit" size="lg" disabled={saving || !dirty} className="gap-2">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           Save Settings
         </Button>

@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/safepay/config", () => ({
-  loadSafepayConfig: () => ({ environment: "sandbox", merchantAccountRef: "m-ref" }),
+  loadSafepayApiOnlyConfig: () => ({ environment: "sandbox", merchantAccountRef: "m-ref" }),
   loadSafepayWebhookSecret: () => "whsec-test",
   SafepayConfigurationError: mocks.SafepayConfigurationError,
 }));

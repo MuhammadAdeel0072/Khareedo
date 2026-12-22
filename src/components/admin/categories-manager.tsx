@@ -1,7 +1,7 @@
 "use client";
 
 // Admin categories manager (FR-40) — tree list + create/edit dialog.
-import Image from "next/image";
+import { ProductImage } from "@/components/products/product-image";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Boxes, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
@@ -174,7 +174,7 @@ export function CategoriesManager({ initial }: { initial: AdminCategory[] }) {
       <div key={c.id}>
         <div className="flex items-center gap-3 border-b px-4 py-3 last:border-b-0 hover:bg-muted/40">
           <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted" style={{ marginLeft: depth * 20 }}>
-            <Image src={c.imageUrl ?? "/images/placeholder.svg"} alt="" fill sizes="40px" className="object-cover" />
+            <ProductImage src={c.imageUrl} alt="" fill sizes="40px" className="object-cover" />
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">
@@ -198,7 +198,7 @@ export function CategoriesManager({ initial }: { initial: AdminCategory[] }) {
               type="button"
               onClick={() => openEdit(c)}
               className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-label={`Edit ${c.name}`}
+              aria-label={`Edit ${c.name}`} title={`Edit ${c.name}`}
             >
               <Pencil className="h-4 w-4" />
             </button>
@@ -206,7 +206,7 @@ export function CategoriesManager({ initial }: { initial: AdminCategory[] }) {
               type="button"
               onClick={() => setDeleting(c)}
               className="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-              aria-label={`Delete ${c.name}`}
+              aria-label={`Delete ${c.name}`} title={`Delete ${c.name}`}
             >
               <Trash2 className="h-4 w-4" />
             </button>

@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatPKR } from "@/lib/utils";
+import { offerWindowStatus } from "@/lib/constants";
 
 export interface AdminPromotion {
   id: string;
@@ -172,14 +173,14 @@ export function PromotionsManager({ initial }: { initial: AdminPromotion[] }) {
                 {p.endsAt ? ` until ${new Date(p.endsAt).toLocaleDateString("en-GB")}` : ""}
                 {!p.startsAt && !p.endsAt && "always"}
               </div>
-              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.isActive ? "bg-brand-50 text-primary" : "bg-muted text-muted-foreground"}`}>
-                {p.isActive ? "Active" : "Inactive"}
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${offerWindowStatus(p.isActive, p.startsAt, p.endsAt) === "Active" ? "bg-brand-50 text-primary" : offerWindowStatus(p.isActive, p.startsAt, p.endsAt) === "Expired" ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"}`}>
+                {offerWindowStatus(p.isActive, p.startsAt, p.endsAt)}
               </span>
               <div className="flex gap-1">
-                <button type="button" onClick={() => openEdit(p)} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Edit ${p.title}`}>
+                <button type="button" onClick={() => openEdit(p)} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Edit ${p.title}`} title={`Edit ${p.title}`}>
                   <Pencil className="h-4 w-4" />
                 </button>
-                <button type="button" onClick={() => setDeleting(p)} className="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Delete ${p.title}`}>
+                <button type="button" onClick={() => setDeleting(p)} className="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Delete ${p.title}`} title={`Delete ${p.title}`}>
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
@@ -204,11 +205,11 @@ export function PromotionsManager({ initial }: { initial: AdminPromotion[] }) {
                 <Label>Type *</Label>
                 <select value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value as Draft["type"] })} className="mt-1.5 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" aria-label="Promotion type">
                   <option value="PERCENT">Percentage (%)</option>
-                  <option value="FIXED">Fixed amount (PKR)</option>
+                  <option value="FIXED">Fixed amount (Rs)</option>
                 </select>
               </div>
               <div>
-                <Label>{draft.type === "PERCENT" ? "Percent (1-100) *" : "Amount (PKR) *"}</Label>
+                <Label>{draft.type === "PERCENT" ? "Percent (1-100) *" : "Amount (Rs) *"}</Label>
                 <Input type="number" min={1} value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} className="mt-1.5" aria-invalid={Boolean(errors.value)} />
                 {errors.value && <p className="mt-1 text-xs text-destructive" role="alert">{errors.value}</p>}
               </div>

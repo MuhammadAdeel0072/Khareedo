@@ -1,9 +1,11 @@
 // Admin customers list (FR-45).
 import Link from "next/link";
+import { Users } from "lucide-react";
 import { adminListCustomerSummaries } from "@/services/users.service";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { formatPKR, formatDate, initials } from "@/lib/utils";
 import { ExportButtons } from "@/components/admin/export-buttons";
+import { requireAdminPage } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Customers · Admin" };
@@ -13,6 +15,7 @@ export default async function AdminCustomersPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdminPage();
   const params = await searchParams;
   const page = Number(typeof params.page === "string" ? params.page : "1") || 1;
   const result = await adminListCustomerSummaries({ page });
@@ -27,8 +30,8 @@ export default async function AdminCustomersPage({
         <div>
           <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">Customers</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {result.total} registered customer{result.total === 1 ? "" : "s"} (guest checkouts are not listed)
-            {result.pages > 1 ? <> · showing page {result.page} of {result.pages}</> : null}
+            {result.total} registered customer{result.total === 1 ? "" : "s"}
+            {result.pages > 1 ? <> · page {result.page} of {result.pages}</> : null}
           </p>
         </div>
         <ExportButtons type="customers" formats={["xlsx"]} />
@@ -41,7 +44,7 @@ export default async function AdminCustomersPage({
               <th className="px-4 py-3 font-semibold">Customer</th>
               <th className="px-4 py-3 font-semibold">Phone</th>
               <th className="px-4 py-3 font-semibold">Orders</th>
-              <th className="px-4 py-3 font-semibold">Total Spent</th>
+              <th className="px-4 py-3 font-semibold">Total spent</th>
               <th className="px-4 py-3 font-semibold">Addresses</th>
               <th className="px-4 py-3 font-semibold">Joined</th>
             </tr>
@@ -66,7 +69,7 @@ export default async function AdminCustomersPage({
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">{c.phone ?? "—"}</td>
                   <td className="px-4 py-3">
-                    <span className="font-semibold">{c.orderCount}</span>
+                    <span className="inline-flex min-w-7 items-center justify-center rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold text-primary">{c.orderCount}</span>
                   </td>
                   <td className="px-4 py-3 font-semibold">{formatPKR(c.totalSpent)}</td>
                   <td className="px-4 py-3 text-muted-foreground">{c.addressCount}</td>
@@ -75,8 +78,12 @@ export default async function AdminCustomersPage({
             ))}
             {customers.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-12 text-center text-sm text-muted-foreground">
-                  No registered customers yet.
+                <td colSpan={6} className="px-4 py-14 text-center">
+                  <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-primary" aria-hidden="true">
+                    <Users className="h-5 w-5" />
+                  </span>
+                  <p className="mt-4 font-semibold">No registered customers yet</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Customers who create an account will appear here.</p>
                 </td>
               </tr>
             )}

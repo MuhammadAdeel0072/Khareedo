@@ -61,10 +61,23 @@ function HealthRow({
 export function WorkerHealthRow({
   worker,
   outboxWorker,
+  cronMode = false,
 }: {
   worker: WorkerHeartbeatSnapshot;
   outboxWorker: WorkerHeartbeatSnapshot;
+  /** Vercel deployment: sweeps run via Cron, heartbeats stay not_started. */
+  cronMode?: boolean;
 }) {
+  if (cronMode) {
+    return (
+      <li className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
+        <p className="text-sm text-muted-foreground">
+          Background sweeps run on a schedule (cron) on this deployment — no
+          in-process worker heartbeat is expected.
+        </p>
+      </li>
+    );
+  }
   if (worker.status === "healthy" && outboxWorker.status === "healthy") return null;
   return (
     <>

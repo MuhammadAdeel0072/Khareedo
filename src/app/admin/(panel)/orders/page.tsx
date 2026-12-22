@@ -8,11 +8,12 @@ import Link from "next/link";
 import { Search, X } from "lucide-react";
 import { adminListOrders } from "@/services/orders.service";
 import { formatPKR, formatDate } from "@/lib/utils";
-import { ORDER_STATUSES, PAYMENT_STATUSES, STATUS_BADGE_CLASSES } from "@/lib/constants";
+import { ORDER_STATUSES, PAYMENT_STATUSES, STATUS_BADGE_CLASSES, paymentLabel } from "@/lib/constants";
 import { ExportButtons } from "@/components/admin/export-buttons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { requireAdminPage } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Orders · Admin" };
@@ -22,12 +23,14 @@ export default async function AdminOrdersPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdminPage();
   const params = await searchParams;
   const status = typeof params.status === "string" ? params.status : "";
   const rawPaymentStatus = typeof params.paymentStatus === "string" ? params.paymentStatus : "";
-  const paymentStatus = (PAYMENT_STATUSES as readonly string[]).includes(rawPaymentStatus)
-    ? rawPaymentStatus
-    : "";
+  const paymentStatus =
+    (PAYMENT_STATUSES as readonly string[]).includes(rawPaymentStatus) || rawPaymentStatus === "UNPAID"
+      ? rawPaymentStatus
+      : "";
   const q = typeof params.q === "string" ? params.q.trim() : "";
   const page = Number(typeof params.page === "string" ? params.page : "1") || 1;
 
@@ -115,9 +118,9 @@ export default async function AdminOrdersPage({
             className="h-9 rounded-md border border-input bg-card px-2 text-sm"
           >
             <option value="">All payments</option>
-            {PAYMENT_STATUSES.map((p) => (
+            {[...PAYMENT_STATUSES, "UNPAID"].map((p) => (
               <option key={p} value={p}>
-                {p.charAt(0) + p.slice(1).toLowerCase()}
+                {paymentLabel(p)}
               </option>
             ))}
           </select>
@@ -213,9 +216,9 @@ export default async function AdminOrdersPage({
                 <td className="px-4 py-3 text-muted-foreground">{o.itemCount}</td>
                 <td className="px-4 py-3 font-semibold">{formatPKR(o.total)}</td>
                 <td className="px-4 py-3">
-                  <p className="text-xs">{o.paymentMethod === "COD" ? "COD" : o.paymentMethod.replace("_", " ")}</p>
+                  <p className="text-xs">{paymentLabel(o.paymentMethod)}</p>
                   <Badge variant="outline" className={`mt-0.5 ${STATUS_BADGE_CLASSES[o.paymentStatus] ?? ""}`}>
-                    {o.paymentStatus}
+                    {paymentLabel(o.paymentStatus)}
                   </Badge>
                 </td>
                 <td className="px-4 py-3">

@@ -1,13 +1,13 @@
 "use client";
 
 // Listing sidebar filters — category, brand, price, availability (FR-10). URL-param driven.
-import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
+import { useListingNavigation } from "@/components/products/listing-navigation";
 import { formatPKR } from "@/lib/utils";
 
 export interface FilterCategory {
@@ -31,8 +31,7 @@ export function ProductFilters({
   maxPrice?: number;
   totalResults: number;
 }) {
-  const router = useRouter();
-  const params = useSearchParams();
+  const { params, update } = useListingNavigation();
 
   const activeCategory = params.get("category") ?? "";
   const activeBrand = params.get("brand") ?? "";
@@ -40,26 +39,22 @@ export function ProductFilters({
   const activeMax = params.get("max") ?? String(maxPrice);
   const inStockOnly = params.get("instock") === "1";
 
-  const [priceRange, setPriceRange] = useState<[number, number]>([
+  const activeRange: [number, number] = [
     Math.min(Number(activeMin) || PRICE_MIN, maxPrice),
     Math.min(Number(activeMax) || maxPrice, maxPrice),
-  ]);
-
-  const setParam = useCallback(
-    (updates: Record<string, string | null>) => {
-      const next = new URLSearchParams(params.toString());
-      for (const [key, value] of Object.entries(updates)) {
-        if (value === null || value === "") next.delete(key);
-        else next.set(key, value);
-      }
-      next.delete("page"); // filters reset pagination
-      router.push(`/products?${next.toString()}`, { scroll: false });
-    },
-    [params, router]
-  );
+  ];
+  const [priceRange, setPriceRange] = useState(activeRange);
+  // The slider holds an unapplied draft, but must follow the URL when that
+  // changes (Clear, Back, a category link) or it shows a filter that is off.
+  const rangeKey = activeRange.join("-");
+  const [syncedRange, setSyncedRange] = useState(rangeKey);
+  if (syncedRange !== rangeKey) {
+    setSyncedRange(rangeKey);
+    setPriceRange(activeRange);
+  }
 
   const applyPrice = () => {
-    setParam({
+    update({
       min: priceRange[0] > PRICE_MIN ? String(priceRange[0]) : null,
       max: priceRange[1] < maxPrice ? String(priceRange[1]) : null,
     });
@@ -82,7 +77,8 @@ export function ProductFilters({
           variant="ghost"
           size="sm"
           className="text-primary"
-          onClick={() => router.push("/products")}
+          // The search and sort order are not filters, so they stay.
+          onClick={() => update({ category: null, brand: null, min: null, max: null, instock: null })}
         >
           Clear all filters
         </Button>
@@ -95,10 +91,12 @@ export function ProductFilters({
             <li key={c.slug}>
               <Label
                 className="flex cursor-pointer items-center justify-between gap-2 text-sm font-normal"
-                onClick={() => setParam({ category: activeCategory === c.slug ? null : c.slug })}
               >
                 <span className="flex items-center gap-2">
-                  <Checkbox checked={activeCategory === c.slug} aria-hidden="true" tabIndex={-1} />
+                  <Checkbox
+                    checked={activeCategory === c.slug}
+                    onCheckedChange={(checked) => update({ category: checked ? c.slug : null })}
+                  />
                   <span className={activeCategory === c.slug ? "font-semibold text-primary" : ""}>
                     {c.name}
                   </span>
@@ -124,7 +122,7 @@ export function ProductFilters({
         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>{formatPKR(priceRange[0])}</span>
           <span>to</span>
-          <span>{priceRange[1] >= maxPrice ? `${formatPKR(maxPrice)}+` : formatPKR(priceRange[1])}</span>
+          <span>{priceRange[1] >= maxPrice ? formatPKR(maxPrice) : formatPKR(priceRange[1])}</span>
         </div>
         <Button size="sm" className="mt-3 w-full" onClick={applyPrice}>
           Apply Price
@@ -139,9 +137,11 @@ export function ProductFilters({
               <li key={brand}>
                 <Label
                   className="flex cursor-pointer items-center gap-2 text-sm font-normal"
-                  onClick={() => setParam({ brand: activeBrand === brand ? null : brand })}
                 >
-                  <Checkbox checked={activeBrand === brand} aria-hidden="true" tabIndex={-1} />
+                  <Checkbox
+                    checked={activeBrand === brand}
+                    onCheckedChange={(checked) => update({ brand: checked ? brand : null })}
+                  />
                   <span className={activeBrand === brand ? "font-semibold text-primary" : ""}>
                     {brand}
                   </span>
@@ -156,7 +156,7 @@ export function ProductFilters({
         <Label className="flex cursor-pointer items-center gap-2 text-sm font-normal">
           <Checkbox
             checked={inStockOnly}
-            onCheckedChange={(checked) => setParam({ instock: checked ? "1" : null })}
+            onCheckedChange={(checked) => update({ instock: checked ? "1" : null })}
           />
           In stock only
         </Label>

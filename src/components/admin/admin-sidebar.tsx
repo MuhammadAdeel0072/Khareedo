@@ -47,7 +47,7 @@ const NAV = [
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
-export function AdminSidebar({ pendingOrders }: { pendingOrders: number }) {
+export function AdminSidebar({ pendingOrders, paymentReviewCount = 0 }: { pendingOrders: number; paymentReviewCount?: number }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -99,7 +99,7 @@ export function AdminSidebar({ pendingOrders }: { pendingOrders: number }) {
       <nav
         aria-label="Admin navigation"
         className={cn(
-          "flex-1 space-y-0.5 overflow-y-auto p-3 thin-scrollbar max-lg:py-2",
+          "min-h-0 flex-1 space-y-0.5 overflow-y-auto p-3 thin-scrollbar [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)] max-lg:max-h-[70vh] max-lg:py-2",
           mobileOpen ? "block" : "hidden lg:block"
         )}
       >
@@ -120,9 +120,13 @@ export function AdminSidebar({ pendingOrders }: { pendingOrders: number }) {
             >
               <item.icon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
               <span className="flex-1">{item.label}</span>
-              {item.href === "/admin/orders" && pendingOrders > 0 && (
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive/100 px-1 text-[10px] font-bold">
-                  {pendingOrders}
+              {((item.href === "/admin/orders" && pendingOrders > 0) ||
+                (item.href === "/admin/payments/review" && paymentReviewCount > 0)) && (
+                <span
+                  className="flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive/100 px-1 text-[10px] font-bold"
+                  aria-label={`${item.href === "/admin/orders" ? pendingOrders : paymentReviewCount} needing attention`}
+                >
+                  {item.href === "/admin/orders" ? pendingOrders : paymentReviewCount}
                 </span>
               )}
             </Link>

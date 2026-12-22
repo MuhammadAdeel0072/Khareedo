@@ -44,7 +44,7 @@ export default async function OrderDetailPage({
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-mono text-xl font-extrabold tracking-tight sm:text-2xl">{order.reference}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Placed {formatDateTime(order.createdAt)}</p>
+          <p className="mt-1 text-sm text-muted-foreground">Placed{" "}{formatDateTime(order.createdAt)}</p>
         </div>
         <div className="flex items-center gap-2">
           <Badge variant="outline" className={STATUS_BADGE_CLASSES[order.status] ?? ""}>
@@ -186,7 +186,7 @@ export default async function OrderDetailPage({
             <span className="font-extrabold text-primary">{formatPKR(order.total)}</span>
           </div>
           <p className="text-xs text-muted-foreground">
-            Payment: {order.paymentMethod === "COD" ? "Cash on Delivery" : order.paymentMethod} · {order.paymentStatus}
+            Payment:{" "}{order.paymentMethod === "COD" ? "Cash on Delivery" : order.paymentMethod} · {order.paymentStatus}
           </p>
         </div>
       </div>

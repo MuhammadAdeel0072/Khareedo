@@ -429,7 +429,7 @@ export async function adminGetOrderById(id: string) {
 export function adminOrderListWhere(filters: AdminOrderFilters): Prisma.OrderWhereInput {
   const where: Prisma.OrderWhereInput = {};
   if (filters.status) where.status = filters.status;
-  if (filters.paymentStatus && (PAYMENT_STATUSES as readonly string[]).includes(filters.paymentStatus)) {
+  if (filters.paymentStatus && ((PAYMENT_STATUSES as readonly string[]).includes(filters.paymentStatus) || filters.paymentStatus === "UNPAID")) {
     where.paymentStatus = filters.paymentStatus;
   }
   if (filters.q) {

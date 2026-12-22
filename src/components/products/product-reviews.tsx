@@ -1,7 +1,7 @@
 // Product reviews section (Phase 3, Chunk 9 — D13). Approved reviews
-// only, newest first, 10 per page. The summary (average + count) reads
-// the aggregated Product.rating/reviewCount; the distribution counts
-// approved reviews per star. Pagination rides the `reviewsPage` query
+// only, newest first, 10 per page. The summary counts the approved reviews
+// themselves: imported products carry a reviewCount with no reviews behind
+// it, which must not be presented as "verified reviews". Pagination rides the `reviewsPage` query
 // param so it stays server-rendered. The write/edit form renders ONLY
 // for a signed-in verified purchaser — anyone else sees no form and no
 // hint that one exists for purchasers.
@@ -21,14 +21,12 @@ export async function ProductReviewsSection({
   productId,
   productSlug,
   rating,
-  reviewCount,
   userId,
   page,
 }: {
   productId: string;
   productSlug: string;
   rating: number;
-  reviewCount: number;
   userId: string | null;
   page: number;
 }) {
@@ -39,6 +37,7 @@ export async function ProductReviewsSection({
   ]);
   const totalPages = Math.max(1, Math.ceil(listed.total / listed.pageSize));
   const showForm = eligible;
+  const reviewCount = listed.total;
 
   return (
     <section className="mt-14" aria-label="Customer reviews" data-reviews-section>
@@ -55,9 +54,9 @@ export async function ProductReviewsSection({
         {/* Summary: average + distribution (approved reviews only). */}
         <div className="rounded-xl border p-4 sm:p-5">
           <div className="flex items-center gap-3">
-            <span className="text-4xl font-extrabold">{rating.toFixed(1)}</span>
+            <span className="text-4xl font-extrabold">{reviewCount > 0 ? rating.toFixed(1) : "–"}</span>
             <div>
-              <RatingStars rating={rating} size="md" />
+              <RatingStars rating={reviewCount > 0 ? rating : 0} size="md" />
               <p className="mt-1 text-xs text-muted-foreground">
                 {reviewCount === 0
                   ? "No reviews yet"

@@ -1,6 +1,6 @@
 // Admin exports — Excel (.xlsx) and PDF downloads (server-generated, admin-only).
 // GET /api/admin/export?type=reports|products|orders|customers&format=xlsx|pdf
-import { requireAdminMfaVerified, type SessionUser } from "@/lib/auth-guard";
+import { requireAdmin, type SessionUser } from "@/lib/auth-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import { jsonError, handleRoute } from "@/lib/api";
 import {
@@ -67,7 +67,7 @@ async function recordExportAudit(
 
 export async function GET(request: Request) {
   return handleRoute(async () => {
-    const admin = await requireAdminMfaVerified();
+    const admin = await requireAdmin();
 
     // Exports build whole workbooks/PDFs server-side: 30/min per admin
     // (Phase 2, area A). Keyed on the admin id (see upload route).

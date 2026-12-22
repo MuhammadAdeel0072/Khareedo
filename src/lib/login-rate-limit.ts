@@ -3,8 +3,7 @@
 // The credentials login had no rate limiting at all: unlimited password
 // guessing / credential stuffing against customer AND admin accounts, with
 // each guess costing a bcrypt.compare (a CPU-exhaustion DoS on top of the
-// guessing). MFA does not help — the verify endpoint is only reachable
-// after the password succeeds.
+// guessing). The password is the only admin factor, so this limit matters.
 //
 // Dual-key, failures-only limiting, on the existing in-memory limiter:
 // - per-IP: 10 failed attempts / 15 min (bounds guessing from one source).

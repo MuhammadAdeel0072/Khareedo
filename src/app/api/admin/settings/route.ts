@@ -1,7 +1,7 @@
 // Admin: store settings save (FR-44, FR-51, BR-15 — existing orders keep their snapshots).
 import { saveSettings } from "@/services/settings.service";
 import { settingsSchema } from "@/lib/validation";
-import { requireAdminMfaVerified } from "@/lib/auth-guard";
+import { requireAdmin } from "@/lib/auth-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import { parseBody, jsonError, jsonOk, handleRoute } from "@/lib/api";
 import {
@@ -12,7 +12,7 @@ import {
 
 export async function PUT(request: Request) {
   return handleRoute(async () => {
-    const admin = await requireAdminMfaVerified();
+    const admin = await requireAdmin();
     const limit = rateLimit(`admin-settings-write:${admin.id}`, 60, 60_000);
     if (!limit.ok) {
       return jsonError(`Too many requests. Please try again in ${limit.retryAfterSec}s.`, 429, undefined, {

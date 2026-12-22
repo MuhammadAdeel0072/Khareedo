@@ -21,7 +21,7 @@ function CategoryChildren({ nodes }: { nodes: CategoryNode[] }) {
             className="flex items-center gap-2.5 rounded-lg border p-2.5 text-sm transition hover:border-primary/30 hover:bg-brand-50"
           >
             <span className="relative h-9 w-9 overflow-hidden rounded-md bg-muted">
-              <Image src={child.imageUrl ?? "/images/placeholder.svg"} alt="" fill sizes="36px" className="object-cover" />
+              {child.imageUrl ? <Image src={child.imageUrl} alt="" fill sizes="36px" className="object-cover" /> : <span className="flex h-full items-center justify-center font-bold text-primary">{child.name.charAt(0)}</span>}
             </span>
             <span className="min-w-0 truncate font-medium">{child.name}</span>
           </Link>
@@ -56,12 +56,12 @@ export default async function CategoriesPage() {
             <section key={cat.id} className="rounded-xl border p-5">
               <Link href={`/products?category=${cat.slug}`} className="group flex items-center gap-3">
                 <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-muted">
-                  <Image src={cat.imageUrl ?? "/images/placeholder.svg"} alt="" fill sizes="48px" className="object-cover" />
+                  {cat.imageUrl ? <Image src={cat.imageUrl} alt="" fill sizes="48px" className="object-cover" /> : <span className="flex h-full items-center justify-center text-lg font-bold text-primary">{cat.name.charAt(0)}</span>}
                 </span>
                 <h2 className="min-w-0 flex-1 truncate text-lg font-bold group-hover:text-primary">{cat.name}</h2>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1" aria-hidden="true" />
               </Link>
-              {cat.description && <p className="mt-1 text-xs text-muted-foreground">{cat.description}</p>}
+              <p className="mt-1 text-xs text-muted-foreground">{cat.productCount} product{cat.productCount === 1 ? "" : "s"}{cat.description && cat.description !== "New Category" ? ` · ${cat.description}` : ""}</p>
               <CategoryChildren nodes={cat.children} />
             </section>
           ))}

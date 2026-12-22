@@ -24,6 +24,7 @@ vi.stubGlobal(
   },
 );
 
+import { ListingNavigationProvider } from "@/components/products/listing-navigation";
 import { ProductFilters } from "@/components/products/product-filters";
 
 afterEach(() => {
@@ -39,7 +40,8 @@ function renderFilters(query = "") {
       brands={["Acme"]}
       maxPrice={50000}
       totalResults={5}
-    />
+    />,
+    { wrapper: ListingNavigationProvider }
   );
 }
 

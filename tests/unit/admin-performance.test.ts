@@ -44,6 +44,7 @@ describe("admin performance queries", () => {
   it("loads dashboard statistics with one query and preserves numeric values", async () => {
     database.queryRaw.mockResolvedValue([{
       totalOrders: 12,
+      cancelledOrders: 3,
       totalCustomers: 8,
       totalProducts: 20,
       totalRevenue: 120000,
@@ -57,6 +58,7 @@ describe("admin performance queries", () => {
 
     await expect(getDashboardStats()).resolves.toEqual({
       totalOrders: 12,
+      cancelledOrders: 3,
       totalCustomers: 8,
       totalProducts: 20,
       totalRevenue: 120000,

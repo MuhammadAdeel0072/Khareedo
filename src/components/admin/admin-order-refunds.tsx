@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatDateTime, formatPKR } from "@/lib/utils";
+import { paymentReviewReasonLabel } from "@/lib/constants";
 
 export type AdminRefundRow = {
   id: string;
@@ -180,12 +181,12 @@ export function AdminOrderRefundsPanel({
           }}
         >
           <label className="sr-only" htmlFor="refund-amount">
-            Refund amount in PKR (blank for full refund)
+            Refund amount in Rs (blank for full refund)
           </label>
           <Input
             id="refund-amount"
             inputMode="decimal"
-            placeholder={`Amount in PKR (max ${formatPKR(remainingPkr)})`}
+            placeholder={`Amount in Rs (max ${formatPKR(remainingPkr)})`}
             value={amountPkr}
             onChange={(e) => setAmountPkr(e.target.value)}
             className="w-56"
@@ -213,7 +214,7 @@ export function AdminOrderRefundsPanel({
                 {r.providerReference ? ` · provider ref ${r.providerReference}` : ""}
               </p>
               {r.reviewReason && (
-                <p className="mt-1 text-amber-700">Parked for review: {r.reviewReason}</p>
+                <p className="mt-1 text-amber-700">Parked for review: {paymentReviewReasonLabel(r.reviewReason)}</p>
               )}
               {r.failureMessage && (
                 <p className="mt-1 text-destructive">{r.failureMessage}</p>

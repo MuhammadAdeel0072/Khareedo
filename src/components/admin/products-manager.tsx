@@ -46,6 +46,7 @@ export interface AdminProductRow {
   createdAt: string | Date;
   categoryName: string;
   categorySlug: string;
+  categoryId: string;
 }
 
 export function ProductsManager({
@@ -74,6 +75,7 @@ export function ProductsManager({
   const [draftSku, setDraftSku] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<AdminProductRow | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [editLoading, setEditLoading] = useState(false);
 
   function openCreate() {
     setDraftSku(null);
@@ -83,8 +85,29 @@ export function ProductsManager({
 
   async function openEdit(row: AdminProductRow) {
     setDraftSku(null);
-    setDraft({ ...EMPTY_PRODUCT, name: row.name });
+    // Prefill everything the row already knows (incl. id, so the dialog is
+    // in Edit mode with Save Changes from the first paint) — the fetch
+    // below only fills description/tags/images/threshold. Previously the
+    // dialog opened as "Add Product" with only the name until/if the
+    // fetch landed.
+    setDraft({
+      ...EMPTY_PRODUCT,
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      brand: row.brand ?? "",
+      categoryId: row.categoryId,
+      price: row.price,
+      comparePrice: row.comparePrice,
+      status: (["DRAFT", "PUBLISHED", "ARCHIVED"].includes(row.status)
+        ? row.status
+        : "PUBLISHED") as ProductDialogValues["status"],
+      isFeatured: row.isFeatured,
+      images: row.image ? [row.image] : [],
+      stock: row.stock,
+    });
     setDialogOpen(true);
+    setEditLoading(true);
     try {
       const res = await fetch(`/api/admin/products/${row.id}`);
       const data = await res.json();
@@ -108,8 +131,15 @@ export function ProductsManager({
         lowStockThreshold: p.lowStockThreshold ?? 5,
       });
     } catch (e) {
-      setDialogOpen(false);
-      toast.error(e instanceof Error ? e.message : "Could not load product");
+      // Keep the dialog open with the row-prefilled values; closing it
+      // would lose the edit entirely over a transient fetch failure.
+      toast.error(
+        e instanceof Error
+          ? `${e.message} — showing the values from the list; description and tags may be incomplete.`
+          : "Could not load full product details"
+      );
+    } finally {
+      setEditLoading(false);
     }
   }
 
@@ -259,7 +289,7 @@ export function ProductsManager({
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end gap-1">
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(p)} aria-label={`Edit ${p.name}`}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(p)} aria-label={`Edit ${p.name}`} title={`Edit ${p.name}`}>
                       <Pencil className="h-4 w-4" />
                     </Button>
                     {p.status === "ARCHIVED" ? (
@@ -268,7 +298,7 @@ export function ProductsManager({
                         size="icon"
                         className="h-8 w-8 text-muted-foreground hover:text-primary"
                         onClick={() => restoreProduct(p)}
-                        aria-label={`Restore ${p.name}`}
+                        aria-label={`Restore ${p.name}`} title={`Restore ${p.name}`}
                       >
                         <RotateCcw className="h-4 w-4" />
                       </Button>
@@ -278,7 +308,7 @@ export function ProductsManager({
                         size="icon"
                         className="h-8 w-8 text-muted-foreground hover:text-destructive"
                         onClick={() => setDeleting(p)}
-                        aria-label={`Archive ${p.name}`}
+                        aria-label={`Archive ${p.name}`} title={`Archive ${p.name}`}
                       >
                         <Archive className="h-4 w-4" />
                       </Button>
@@ -372,10 +402,12 @@ export function ProductsManager({
       )}
 
       <ProductDialog
+        key={draft.id ?? "new"}
         open={dialogOpen}
         initial={draft}
         categories={categories}
         sku={draftSku}
+        loading={editLoading}
         onClose={() => setDialogOpen(false)}
       />
 

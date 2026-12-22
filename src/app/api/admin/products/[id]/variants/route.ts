@@ -2,7 +2,7 @@
 // GET lists a product's variants; POST creates one (with its own stock row).
 import { listProductVariants, createVariant, VariantSkuConflictError } from "@/services/variants.service";
 import { variantSchema } from "@/lib/validation";
-import { requireAdminMfaVerified } from "@/lib/auth-guard";
+import { requireAdmin } from "@/lib/auth-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import { parseBody, jsonError, jsonOk, handleRoute } from "@/lib/api";
 import {
@@ -16,7 +16,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, ctx: Ctx) {
   return handleRoute(async () => {
-    await requireAdminMfaVerified();
+    await requireAdmin();
     const { id } = await ctx.params;
     const product = await db.product.findFirst({ where: { id }, select: { id: true } });
     if (!product) return jsonError("Product not found", 404);
@@ -27,7 +27,7 @@ export async function GET(_request: Request, ctx: Ctx) {
 
 export async function POST(request: Request, ctx: Ctx) {
   return handleRoute(async () => {
-    const admin = await requireAdminMfaVerified();
+    const admin = await requireAdmin();
     const limit = rateLimit(`admin-products-write:${admin.id}`, 60, 60_000);
     if (!limit.ok) {
       return jsonError(`Too many requests. Please try again in ${limit.retryAfterSec}s.`, 429, undefined, {

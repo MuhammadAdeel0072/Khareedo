@@ -37,7 +37,7 @@
 // compiler statically flags `process.on` as unsupported even behind a
 // runtime guard, so it must not appear in this file.
 import { captureError } from "@/lib/error-monitoring";
-import { requireTrustedProxyInProduction, warnTrustedProxyStartup } from "@/lib/trusted-proxy";
+import { isVercelPlatform, requireTrustedProxyInProduction, warnTrustedProxyStartup } from "@/lib/trusted-proxy";
 
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
@@ -62,7 +62,14 @@ export async function register() {
   // Payment maintenance worker. Its opt-out (PAYMENT_MAINTENANCE_WORKER=off)
   // guards ONLY this worker: it must never prevent the email outbox worker
   // below from starting.
-  if (process.env.PAYMENT_MAINTENANCE_WORKER !== "off") {
+  // Serverless (Vercel): interval workers must not run inside functions.
+  // Scheduled work runs via secured Vercel Cron endpoints instead
+  // (/api/cron/payment-maintenance, /api/cron/email-outbox — CRON_SECRET).
+  const onVercel = isVercelPlatform();
+  if (onVercel) {
+    console.info("[workers] Vercel detected: in-process interval workers disabled; Vercel Cron endpoints handle scheduled work.");
+  }
+  if (!onVercel && process.env.PAYMENT_MAINTENANCE_WORKER !== "off") {
     try {
       const { startPaymentMaintenanceWorker } = await import("@/services/payment-maintenance-worker.service");
       startPaymentMaintenanceWorker();
@@ -76,7 +83,7 @@ export async function register() {
   // the forgot-password endpoint. It has its OWN opt-out,
   // EMAIL_OUTBOX_WORKER=off — disabling payment maintenance does not disable
   // it. Server startup must never depend on it.
-  if (process.env.EMAIL_OUTBOX_WORKER !== "off") {
+  if (!onVercel && process.env.EMAIL_OUTBOX_WORKER !== "off") {
     try {
       const { startEmailOutboxWorker } = await import("@/services/email-outbox.service");
       startEmailOutboxWorker();

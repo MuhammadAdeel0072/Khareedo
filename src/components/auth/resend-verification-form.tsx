@@ -5,6 +5,7 @@ import { Loader2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fieldValue } from "@/lib/form-values";
 
 export function ResendVerificationForm({
   email: initialEmail,
@@ -13,7 +14,6 @@ export function ResendVerificationForm({
   email?: string;
   callbackUrl: string;
 }) {
-  const [email, setEmail] = useState(initialEmail ?? "");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,8 +25,9 @@ export function ResendVerificationForm({
     return () => window.clearTimeout(timer);
   }, [cooldown]);
 
-  async function onSubmit(event: React.FormEvent) {
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const email = initialEmail || fieldValue(event.currentTarget, "verification-email");
     if (loading || cooldown > 0) return;
     setLoading(true);
     setError(null);
@@ -72,8 +73,6 @@ export function ResendVerificationForm({
             type="email"
             autoComplete="email"
             required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
             className="mt-1.5 h-11"
           />
         </div>

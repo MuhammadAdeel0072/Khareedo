@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { ZodError, type ZodSchema } from "zod";
 import { Prisma } from "../../generated/postgres-client";
-import { AuthError, MfaRequiredError } from "@/lib/auth-guard";
+import { AuthError } from "@/lib/auth-guard";
 import { captureError } from "@/lib/error-monitoring";
 import { getPerformanceRequestId } from "@/lib/performance-timing";
 
@@ -252,9 +252,6 @@ export async function handleRoute(
   try {
     return await fn();
   } catch (e) {
-    if (e instanceof MfaRequiredError) {
-      return jsonError(e.message, e.status, { code: e.code });
-    }
     if (e instanceof AuthError) return jsonError(e.message, e.status);
     captureError(e, { operation: "api-route", requestId: await resolveRequestId(request) });
     // B9: a transient DB/infrastructure failure is retryable, so it gets

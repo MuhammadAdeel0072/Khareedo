@@ -13,11 +13,12 @@ export function RatingStars({
   size?: "sm" | "md";
   className?: string;
 }) {
-  const rounded = Math.round(rating * 2) / 2;
+  const hasReviews = reviewCount === undefined || reviewCount > 0;
+  const rounded = hasReviews ? Math.round(rating * 2) / 2 : 0;
   return (
     <div
       className={cn("flex items-center gap-1", className)}
-      aria-label={`Rated ${rating.toFixed(1)} out of 5${reviewCount !== undefined ? ` from ${reviewCount} reviews` : ""}`}
+      aria-label={hasReviews ? `Rated ${rating.toFixed(1)} out of 5${reviewCount !== undefined ? ` from ${reviewCount} reviews` : ""}` : "No reviews yet"}
     >
       <div className="flex" aria-hidden="true">
         {[1, 2, 3, 4, 5].map((i) => (
@@ -35,8 +36,7 @@ export function RatingStars({
         ))}
       </div>
       <span className={cn("font-medium text-muted-foreground", size === "sm" ? "text-xs" : "text-sm")}>
-        {rating.toFixed(1)}
-        {reviewCount !== undefined && ` (${reviewCount})`}
+        {hasReviews ? <>{rating.toFixed(1)}{reviewCount !== undefined && ` (${reviewCount})`}</> : "No reviews yet"}
       </span>
     </div>
   );

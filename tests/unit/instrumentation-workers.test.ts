@@ -36,7 +36,7 @@ vi.mock("@/lib/error-monitoring", () => ({
 
 import { register } from "@/instrumentation";
 
-const envKeys = ["NEXT_RUNTIME", "NEXT_PHASE", "PAYMENT_MAINTENANCE_WORKER", "EMAIL_OUTBOX_WORKER"] as const;
+const envKeys = ["NEXT_RUNTIME", "NEXT_PHASE", "PAYMENT_MAINTENANCE_WORKER", "EMAIL_OUTBOX_WORKER", "VERCEL", "VERCEL_ENV"] as const;
 type EnvKey = (typeof envKeys)[number];
 
 function setNodeRuntime() {
@@ -60,7 +60,7 @@ describe("instrumentation worker startup", () => {
     for (const key of envKeys) {
       const value = savedEnv.get(key);
       if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
+      else process.env[key] = value as never;
     }
   });
 
@@ -124,5 +124,18 @@ describe("instrumentation worker startup", () => {
     expect(mockRegisterProcessErrorMonitor).not.toHaveBeenCalled();
     expect(mockStartPaymentMaintenanceWorker).not.toHaveBeenCalled();
     expect(mockStartEmailOutboxWorker).not.toHaveBeenCalled();
+  });
+});
+
+describe("instrumentation on Vercel", () => {
+  it("does not start interval workers on Vercel (cron endpoints instead)", async () => {
+    process.env.NEXT_RUNTIME = "nodejs";
+    delete process.env.NEXT_PHASE;
+    process.env.VERCEL = "1" as never;
+    vi.clearAllMocks();
+    await register();
+    expect(mockStartPaymentMaintenanceWorker).not.toHaveBeenCalled();
+    expect(mockStartEmailOutboxWorker).not.toHaveBeenCalled();
+    delete process.env.VERCEL;
   });
 });

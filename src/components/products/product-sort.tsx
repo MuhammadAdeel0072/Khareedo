@@ -1,8 +1,8 @@
 "use client";
 
 // Sort dropdown (FR-11) — URL-param driven.
-import { useRouter, useSearchParams } from "next/navigation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useListingNavigation } from "@/components/products/listing-navigation";
 
 const SORTS = [
   { value: "featured", label: "Featured" },
@@ -12,22 +12,17 @@ const SORTS = [
   { value: "rating", label: "Top Rated" },
 ];
 
-export function ProductSort({ value }: { value: string }) {
-  const router = useRouter();
-  const params = useSearchParams();
+export function ProductSort() {
+  const { params, update } = useListingNavigation();
+  const requested = params.get("sort");
+  const value = SORTS.some((s) => s.value === requested) ? requested! : "featured";
 
   return (
     <div className="flex items-center gap-2 text-sm">
       <span className="hidden text-muted-foreground sm:inline">Sort by:</span>
       <Select
         value={value}
-        onValueChange={(v) => {
-          const next = new URLSearchParams(params.toString());
-          if (v === "featured") next.delete("sort");
-          else next.set("sort", v);
-          next.delete("page");
-          router.push(`/products?${next.toString()}`, { scroll: false });
-        }}
+        onValueChange={(v) => update({ sort: v === "featured" ? null : v })}
       >
         <SelectTrigger className="h-10 w-[128px] sm:w-44" aria-label="Sort products">
           <SelectValue />

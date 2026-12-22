@@ -19,7 +19,9 @@ export function WhatsAppFloat({
   storeName: string;
 }) {
   const pathname = usePathname();
-  const hasInlineSupport = pathname.startsWith("/cart") || pathname.startsWith("/checkout");
+  const hasInlineSupport = ["/cart", "/checkout", "/product/"].some((prefix) =>
+    pathname.startsWith(prefix)
+  );
   const href = buildWhatsAppUrl(number, `Hello ${storeName}! I need some assistance with my shopping.`);
 
   return (
@@ -32,7 +34,7 @@ export function WhatsAppFloat({
             rel="noopener noreferrer"
             aria-label="Chat with us on WhatsApp (inquiry only — not an order)"
             className={`fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-4 z-40 h-14 w-14 items-center justify-center rounded-full bg-whatsapp text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:bottom-5 lg:right-5 ${
-              hasInlineSupport ? "hidden lg:flex" : "flex"
+              hasInlineSupport ? "hidden" : "flex"
             }`}
           >
             <WhatsAppIcon className="h-7 w-7" />

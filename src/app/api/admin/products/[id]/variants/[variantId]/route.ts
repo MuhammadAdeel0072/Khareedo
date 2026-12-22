@@ -4,7 +4,7 @@
 // path, so order history that snapshots the variant survives.
 import { updateVariant, VariantSkuConflictError, VariantUnavailableError } from "@/services/variants.service";
 import { variantUpdateSchema } from "@/lib/validation";
-import { requireAdminMfaVerified } from "@/lib/auth-guard";
+import { requireAdmin } from "@/lib/auth-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import { parseBody, jsonError, jsonOk, handleRoute } from "@/lib/api";
 import {
@@ -17,7 +17,7 @@ type Ctx = { params: Promise<{ id: string; variantId: string }> };
 
 export async function PATCH(request: Request, ctx: Ctx) {
   return handleRoute(async () => {
-    const admin = await requireAdminMfaVerified();
+    const admin = await requireAdmin();
     const limit = rateLimit(`admin-products-write:${admin.id}`, 60, 60_000);
     if (!limit.ok) {
       return jsonError(`Too many requests. Please try again in ${limit.retryAfterSec}s.`, 429, undefined, {

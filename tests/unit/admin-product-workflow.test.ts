@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
 
   return {
     TestAuthError,
-    // The real requireAdminMfaVerified returns the authenticated admin
+    // The real requireAdmin returns the authenticated admin
     // (never undefined); the audit hook reads admin.id from it, so the
     // mock must return a realistic SessionUser.
     adminUser: {
@@ -20,9 +20,6 @@ const mocks = vi.hoisted(() => {
       email: "admin@example.invalid",
       name: "Test Admin",
       role: "ADMIN",
-      mfaEnabledAt: new Date("2026-11-19T00:00:00.000Z"),
-      mfaLastVerifiedAt: new Date("2026-11-19T00:00:00.000Z"),
-      mfaLastVerifiedSessionId: "session-aaa",
       sessionSid: "session-aaa",
     },
     requireAdmin: vi.fn(),
@@ -38,19 +35,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@/lib/auth-guard", () => ({
   AuthError: mocks.TestAuthError,
-  MfaRequiredError: class MfaRequiredError extends mocks.TestAuthError {
-    code: "MFA_ENROLLMENT_REQUIRED" | "MFA_VERIFICATION_REQUIRED";
-    constructor(
-      code: "MFA_ENROLLMENT_REQUIRED" | "MFA_VERIFICATION_REQUIRED",
-      message: string,
-      status: number
-    ) {
-      super(message, status);
-      this.code = code;
-    }
-  },
   requireAdmin: mocks.requireAdmin,
-  requireAdminMfaVerified: mocks.requireAdmin,
 }));
 vi.mock("@/lib/db", () => ({
   db: { category: { findUnique: mocks.categoryFindUnique } },

@@ -95,6 +95,7 @@ pnpm-lock.yaml
 /.next-db-latency/
 *.db
 *.db-journal
+/certs/
 *.crt
 *.key
 *.manual-backup

@@ -8,6 +8,7 @@ import { Loader2, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fieldValue } from "@/lib/form-values";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { safeCallbackUrl } from "@/lib/auth-client";
 
@@ -15,14 +16,14 @@ export function RegisterForm({ googleEnabled }: { googleEnabled: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const callbackUrl = safeCallbackUrl(params.get("callbackUrl"));
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
 
-  async function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const name = fieldValue(e.currentTarget, "name");
+    const email = fieldValue(e.currentTarget, "reg-email");
+    const password = fieldValue(e.currentTarget, "reg-password");
     setErrors({});
     setLoading(true);
     try {
@@ -60,8 +61,6 @@ export function RegisterForm({ googleEnabled }: { googleEnabled: boolean }) {
             <Label htmlFor="name">Full name</Label>
             <Input
               id="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Ali Hassan"
               autoComplete="name"
               required
@@ -75,8 +74,6 @@ export function RegisterForm({ googleEnabled }: { googleEnabled: boolean }) {
             <Input
               id="reg-email"
               type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
               autoComplete="email"
               required
@@ -90,8 +87,6 @@ export function RegisterForm({ googleEnabled }: { googleEnabled: boolean }) {
             <Input
               id="reg-password"
               type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
               placeholder="At least 8 characters"
               autoComplete="new-password"
               required
@@ -137,6 +132,7 @@ export function RegisterForm({ googleEnabled }: { googleEnabled: boolean }) {
                 setErrors({ _: message });
                 setLoading(false);
               }}
+              onRestore={() => setLoading(false)}
             />
           </div>
         )}

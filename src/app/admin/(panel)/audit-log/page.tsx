@@ -1,14 +1,15 @@
 // Admin audit-log viewer (PR-12). Append-only record of security-relevant
-// admin actions (MFA lifecycle, product/category/inventory/order/refund/
+// admin actions (product/category/inventory/order/refund/
 // payment/settings changes, exports). URL is the single source of truth:
 // action, targetType and page all live in the query string. Read-only:
 // there is no way to edit or delete a record from this page or any API.
 import Link from "next/link";
 import { listAdminAuditLogs } from "@/services/admin-audit.service";
-import { formatDate } from "@/lib/utils";
+import { formatDateTime } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { requireAdminPage } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Audit log · Admin" };
@@ -22,6 +23,7 @@ export default async function AdminAuditLogPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdminPage();
   const params = await searchParams;
   const action = firstParam(params.action).trim();
   const targetType = firstParam(params.targetType).trim();
@@ -52,8 +54,11 @@ export default async function AdminAuditLogPage({
         <div>
           <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">Audit log</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {result.total} record{result.total === 1 ? "" : "s"}. Append-only: records are
-            never edited or deleted through the app.
+            {result.total} record{result.total === 1 ? "" : "s"}
+            {result.entries.length > 0
+              ? ` · showing ${(result.page - 1) * result.perPage + 1}–${(result.page - 1) * result.perPage + result.entries.length}`
+              : ""}
+            . Append-only: records are never edited or deleted through the app.
           </p>
         </div>
       </div>
@@ -99,7 +104,7 @@ export default async function AdminAuditLogPage({
               {result.entries.map((entry) => (
                 <tr key={entry.id} className="border-t align-top">
                   <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
-                    {formatDate(entry.createdAt)}
+                    {formatDateTime(entry.createdAt)}
                   </td>
                   <td className="px-3 py-2">
                     {entry.adminEmail ?? entry.adminUserId ?? "Unknown"}
@@ -115,8 +120,11 @@ export default async function AdminAuditLogPage({
                       </span>
                     ) : null}
                   </td>
-                  <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
-                    {entry.ipAddress ?? "—"}
+                  <td
+                    className="max-w-40 break-all px-3 py-2 font-mono text-xs text-muted-foreground"
+                    title={entry.ipAddress && entry.ipAddress !== "unknown" ? entry.ipAddress : undefined}
+                  >
+                    {entry.ipAddress && entry.ipAddress !== "unknown" ? entry.ipAddress : "Not recorded"}
                   </td>
                 </tr>
               ))}
@@ -127,17 +135,17 @@ export default async function AdminAuditLogPage({
 
       {totalPages > 1 && (
         <div className="mt-4 flex items-center gap-2">
-          {page > 1 && (
+          {result.page > 1 && (
             <Button variant="outline" asChild>
-              <Link href={buildUrl({ page: page - 1 })}>Previous</Link>
+              <Link href={buildUrl({ page: result.page - 1 })}>Previous</Link>
             </Button>
           )}
           <span className="text-sm text-muted-foreground">
-            Page {page} of {totalPages}
+            Page {result.page} of {totalPages}
           </span>
-          {page < totalPages && (
+          {result.page < totalPages && (
             <Button variant="outline" asChild>
-              <Link href={buildUrl({ page: page + 1 })}>Next</Link>
+              <Link href={buildUrl({ page: result.page + 1 })}>Next</Link>
             </Button>
           )}
         </div>

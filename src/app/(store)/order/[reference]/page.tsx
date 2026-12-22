@@ -80,14 +80,14 @@ export default async function OrderPage({
           <div>
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Order Reference</p>
             <p className="mt-0.5 font-mono text-lg font-bold">{order.reference}</p>
-            <p className="mt-1 text-xs text-muted-foreground">Placed {formatDateTime(order.createdAt)}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Placed{" "}{formatDateTime(order.createdAt)}</p>
           </div>
           <div className="flex flex-col items-end gap-1.5">
             <Badge className={STATUS_BADGE_CLASSES[order.status] ?? ""} variant="outline">
               {order.status}
             </Badge>
             <Badge className={STATUS_BADGE_CLASSES[order.paymentStatus] ?? ""} variant="outline">
-              Payment: {order.paymentStatus}
+              Payment:{" "}{order.paymentStatus}
             </Badge>
           </div>
         </div>

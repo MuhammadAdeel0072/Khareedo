@@ -5,7 +5,11 @@ import type { Metadata } from "next";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const metadata: Metadata = { title: "Reset Password" };
+export const metadata: Metadata = {
+  title: "Reset Password",
+  robots: { index: false, follow: false },
+  referrer: "no-referrer", // the URL carries the reset token
+};
 
 export default async function ResetPasswordPage({
   searchParams,

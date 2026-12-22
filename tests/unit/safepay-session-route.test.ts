@@ -34,18 +34,6 @@ vi.mock("@/lib/auth-guard", () => ({
     status: number;
     constructor(message: string, status = 401) { super(message); this.status = status; }
   },
-  // handleRoute (src/lib/api.ts) checks instanceof MfaRequiredError on
-  // its error path, so the mock must define it (Stage 3 audit, M-7 —
-  // the session route is now wrapped in handleRoute).
-  MfaRequiredError: class MfaRequiredError extends Error {
-    code: "MFA_ENROLLMENT_REQUIRED" | "MFA_VERIFICATION_REQUIRED";
-    status: number;
-    constructor(code: "MFA_ENROLLMENT_REQUIRED" | "MFA_VERIFICATION_REQUIRED", message: string, status = 401) {
-      super(message);
-      this.code = code;
-      this.status = status;
-    }
-  },
 }));
 vi.mock("@/services/cart.service", () => ({ resolveCart: mocks.resolveCart }));
 vi.mock("@/services/settings.service", () => ({ getSettings: mocks.getSettings }));

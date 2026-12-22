@@ -1,9 +1,9 @@
 // Admin review moderation queue (Phase 3, Chunk 9 — D13). Lists every
-// review, newest first, with an optional status filter. Role + MFA are
-// enforced here (requireAdminMfaVerified) as on every admin route; the
+// review, newest first, with an optional status filter. The admin role is
+// enforced here (requireAdmin) as on every admin route; the
 // admin panel layout enforces them again for the page itself.
 import { listReviewsForAdmin } from "@/services/reviews.service";
-import { requireAdminMfaVerified } from "@/lib/auth-guard";
+import { requireAdmin } from "@/lib/auth-guard";
 import { jsonError, jsonOk, handleRoute } from "@/lib/api";
 import { rateLimit } from "@/lib/rate-limit";
 import { withPerformanceTiming } from "@/lib/performance-timing";
@@ -11,7 +11,7 @@ import { withPerformanceTiming } from "@/lib/performance-timing";
 export async function GET(request: Request) {
   return withPerformanceTiming("api.admin.reviews.list", () =>
     handleRoute(async () => {
-      const admin = await requireAdminMfaVerified();
+      const admin = await requireAdmin();
       // V-11: per-admin read rate limit (60/min), mirroring the admin
       // write routes.
       const limit = rateLimit(`admin-reviews-read:${admin.id}`, 60, 60_000);

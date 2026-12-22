@@ -239,7 +239,7 @@ describe("step-1 address save (M-35)", () => {
     });
     // No saved addresses: the new-address form is shown.
     renderFlow({ savedAddresses: [] });
-    fireEvent.change(screen.getByPlaceholderText("0300 1234567"), { target: { value: "03001234567" } });
+    fireEvent.change(screen.getByPlaceholderText("e.g. 0300 1234567"), { target: { value: "03001234567" } });
     fireEvent.change(screen.getByPlaceholderText("House no, street, area"), { target: { value: "Test Street 1" } });
     fireEvent.change(screen.getByPlaceholderText("e.g. Lahore"), { target: { value: "Lahore" } });
 

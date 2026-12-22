@@ -4,7 +4,7 @@ import {
   createSafepayReconciliationAdapter,
   createSafepayWebhookAdapter,
 } from "@/lib/safepay/verification";
-import { loadSafepayConfig, loadSafepayWebhookSecret, SafepayConfigurationError } from "@/lib/safepay/config";
+import { loadSafepayApiOnlyConfig, loadSafepayWebhookSecret, SafepayConfigurationError } from "@/lib/safepay/config";
 import { trackerIdentity } from "@/lib/payments/evidence-contract";
 import { db } from "@/lib/db";
 
@@ -20,7 +20,7 @@ export const PAYMENT_PROVIDER_VERIFICATION_ENVIRONMENT = "sandbox" as const;
 // amounts, currency) comes exclusively from the authenticated payload. Settlement
 // re-validates the merged observation against the same rows before any money moves.
 async function resolveSafepayTracker(trackerToken: string) {
-  const config = loadSafepayConfig();
+  const config = loadSafepayApiOnlyConfig();
   const payment = await db.payment.findFirst({
     where: {
       provider: "SAFEPAY",
@@ -65,7 +65,7 @@ export function approvedPaymentVerifier(input: VerificationInput): PaymentVerifi
   if (input.environment !== PAYMENT_PROVIDER_VERIFICATION_ENVIRONMENT) return null;
   if (input.channel !== "WEBHOOK" && input.channel !== "RECONCILIATION") return null;
   try {
-    const config = loadSafepayConfig();
+    const config = loadSafepayApiOnlyConfig();
     if (config.environment !== PAYMENT_PROVIDER_VERIFICATION_ENVIRONMENT) return null;
     if (config.merchantAccountRef !== input.merchantAccountRef) return null;
     if (input.channel === "RECONCILIATION") {

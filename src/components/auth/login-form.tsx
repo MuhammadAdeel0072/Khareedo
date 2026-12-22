@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fieldValue } from "@/lib/form-values";
 import { WhatsAppIcon } from "@/components/layout/whatsapp-icon";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { safeCallbackUrl } from "@/lib/auth-client";
@@ -18,16 +19,16 @@ import { buildWhatsAppUrl } from "@/lib/whatsapp-messages";
 export function LoginForm({
   googleEnabled,
   whatsappNumber,
+  siteOrigin,
 }: {
   googleEnabled: boolean;
   whatsappNumber: string;
+  siteOrigin?: string;
 }) {
   const params = useSearchParams();
-  const callbackUrl = safeCallbackUrl(params.get("callbackUrl"));
+  const callbackUrl = safeCallbackUrl(params.get("callbackUrl"), "/account", siteOrigin);
   const checkoutRequired = params.get("reason") === "checkout";
   const providerError = params.get("error");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const providerErrorMessage =
@@ -41,10 +42,13 @@ export function LoginForm({
             ? "Google sign-in was cancelled or could not be completed. Please try again."
             : null;
 
-  async function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const email = fieldValue(e.currentTarget, "email");
+    const password = fieldValue(e.currentTarget, "password");
     setError(null);
     setLoading(true);
+    let signedIn = false;
     try {
       const res = await signIn("credentials", {
         email,
@@ -62,12 +66,15 @@ export function LoginForm({
         );
         return;
       }
+      // Stays busy on success: the next page can take a moment to load, and a
+      // ready-looking form invites a second sign-in.
+      signedIn = true;
       toast.success("Welcome back!");
       window.location.href = callbackUrl;
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
-      setLoading(false);
+      if (!signedIn) setLoading(false);
     }
   }
 
@@ -90,8 +97,6 @@ export function LoginForm({
             <Input
               id="email"
               type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
               autoComplete="email"
               required
@@ -108,8 +113,6 @@ export function LoginForm({
             <Input
               id="password"
               type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               autoComplete="current-password"
               required
@@ -148,6 +151,7 @@ export function LoginForm({
                 setError(message);
                 setLoading(false);
               }}
+              onRestore={() => setLoading(false)}
             />
           </div>
         )}

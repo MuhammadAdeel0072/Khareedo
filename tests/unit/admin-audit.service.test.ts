@@ -92,10 +92,6 @@ describe("adminAuditContext", () => {
         id: "admin-1",
         email: "admin@example.com",
         role: "ADMIN",
-        mfaEnabledAt: null,
-        mfaLastVerifiedAt: null,
-        mfaLastVerifiedSessionId: null,
-        sessionSid: "session-aaa",
       });
       expect(context.adminUserId).toBe("admin-1");
       expect(context.ipAddress).toBe("203.0.113.10");
@@ -117,10 +113,6 @@ describe("adminAuditContext", () => {
       id: "admin-1",
       email: "admin@example.com",
       role: "ADMIN",
-      mfaEnabledAt: null,
-      mfaLastVerifiedAt: null,
-      mfaLastVerifiedSessionId: null,
-      sessionSid: "session-aaa",
     });
     expect(context.ipAddress).toBe("unknown");
   });
@@ -131,10 +123,6 @@ describe("adminAuditContext", () => {
       id: "admin-1",
       email: "admin@example.com",
       role: "ADMIN",
-      mfaEnabledAt: null,
-      mfaLastVerifiedAt: null,
-      mfaLastVerifiedSessionId: null,
-      sessionSid: "session-aaa",
     });
     expect(context.ipAddress).toBe("unknown");
     expect(context.userAgent).toBeUndefined();

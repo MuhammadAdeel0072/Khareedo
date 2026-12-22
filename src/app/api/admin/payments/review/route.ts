@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireAdminMfaVerified, AuthError } from "@/lib/auth-guard";
+import { requireAdmin, AuthError } from "@/lib/auth-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import {
   createPaymentReviewService,
@@ -41,7 +41,7 @@ export async function GET(request?: Request) {
   // becomes a JSON 500 instead of Next.js's default HTML 500 page.
   return handleRoute(async () => {
   try {
-    const admin = await requireAdminMfaVerified();
+    const admin = await requireAdmin();
 
     const limit = rateLimit(`payments-review:${admin.id}`, 30, 60_000);
 
@@ -98,7 +98,7 @@ export async function POST(request: Request) {
   // Stage 3 audit, L-2: same handleRoute wrap as GET (JSON 500, not HTML).
   return handleRoute(async () => {
   try {
-    const admin = await requireAdminMfaVerified();
+    const admin = await requireAdmin();
 
     const limit = rateLimit(`payments-review-resolve:${admin.id}`, 10, 60_000);
     if (!limit.ok) {
