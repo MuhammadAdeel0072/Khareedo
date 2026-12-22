@@ -15,6 +15,7 @@ import {
   checkPassword,
   parseArgs,
   planAdminAccount,
+  sanitizedErrorDetail,
   supabaseTarget,
 } from "../../scripts/admin-account.mjs";
 
@@ -103,5 +104,25 @@ describe("admin account script", () => {
       expect(message).not.toBe("");
       expect(message).not.toContain("s3cret");
     }
+  });
+  it("sets pgbouncer=true only for the transaction pooler (:6543)", () => {
+    const base = { NEXT_PUBLIC_SUPABASE_URL: "https://abcd.supabase.co", SUPABASE_DB_CA_CERT: "ca.crt" };
+    const tx = supabaseTarget({ ...base, SUPABASE_POSTGRES_URL: "postgresql://postgres.abcd:s3cret@aws-1-eu-central-1.pooler.supabase.com:6543/postgres" });
+    const txUrl = new URL(tx.url);
+    expect(txUrl.searchParams.get("pgbouncer")).toBe("true");
+    expect(txUrl.searchParams.get("connection_limit")).toBe("1");
+    expect(txUrl.searchParams.get("sslmode")).toBe("verify-full");
+    const session = supabaseTarget({ ...base, SUPABASE_POSTGRES_URL: "postgresql://postgres.abcd:s3cret@aws-1-eu-central-1.pooler.supabase.com:5432/postgres" });
+    expect(new URL(session.url).searchParams.has("pgbouncer")).toBe(false);
+  });
+
+  it("sanitizes error detail so no URL or password is printed", () => {
+    const detail = sanitizedErrorDetail(Object.assign(
+      new Error('prepared statement "s0" already exists at postgresql://postgres.abcd:s3cret@host:6543/postgres password=hunter2'),
+      { name: "PrismaClientUnknownRequestError" },
+    ));
+    expect(detail).toContain("prepared statement");
+    expect(detail).not.toContain("s3cret");
+    expect(detail).not.toContain("hunter2");
   });
 });

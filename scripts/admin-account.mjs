@@ -11,6 +11,7 @@
 //
 // The target is the application database (SUPABASE_POSTGRES_URL), which must
 // match NEXT_PUBLIC_SUPABASE_URL. See docs/ADMIN-ACCOUNT.md.
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,6 +63,12 @@ export function supabaseTarget(env) {
   database.searchParams.set("sslmode", "verify-full");
   database.searchParams.set("sslrootcert", resolve(env.SUPABASE_DB_CA_CERT));
   database.searchParams.set("connection_limit", "1");
+  // Transaction-mode pooler (6543) cannot keep prepared statements across
+  // pooled server connections; without pgbouncer=true Prisma fails with
+  // PrismaClientUnknownRequestError ("prepared statement already exists"),
+  // intermittently depending on which server connection is reused. Same
+  // rule as src/lib/db.ts. Forced: an explicit false would break the script.
+  if (database.port === "6543") database.searchParams.set("pgbouncer", "true");
   return { url: database.toString(), projectRef };
 }
 
@@ -86,35 +93,42 @@ export async function planAdminAccount(db, { email, create }) {
   return { action: "reset", userId: user.id };
 }
 
-/** Apply the change and its audit record in one transaction. */
+/** Apply the change and its audit record in one batch transaction. */
 export async function applyAdminAccount(db, { email, name, create, password }) {
   checkPassword(password);
   const passwordHash = await bcrypt.hash(password, 12);
-  return db.$transaction(async (tx) => {
-    const plan = await planAdminAccount(tx, { email, create });
-    // Stamped after hashing, so sessions issued while it ran are invalid too.
-    const now = new Date();
-    const credentials = { passwordHash, passwordChangedAt: now, emailVerified: now };
-    let userId = plan.userId;
-    if (plan.action === "create") {
-      const user = await tx.user.create({ data: { email, name, role: "ADMIN", ...credentials } });
-      userId = user.id;
-    } else {
-      const updated = await tx.user.updateMany({ where: { id: userId, role: "ADMIN" }, data: credentials });
-      if (updated.count !== 1) throw new Refusal("The account changed while this was running. Nothing was changed.");
-      await tx.passwordResetToken.deleteMany({ where: { userId } });
-    }
-    await tx.adminAuditLog.create({
-      data: {
-        adminUserId: null, // the actor is the person at the terminal, not a signed-in admin
-        action: plan.action === "create" ? "admin.account.created" : "admin.account.password_reset",
-        targetType: "User",
-        targetId: userId,
-        userAgent: "scripts/admin-account.mjs",
-      },
-    });
-    return { action: plan.action, userId };
+  const plan = await planAdminAccount(db, { email, create });
+  // Stamped after hashing, so sessions issued while it ran are invalid too.
+  const now = new Date();
+  const credentials = { passwordHash, passwordChangedAt: now, emailVerified: now };
+  const userId = plan.action === "create" ? randomUUID() : plan.userId;
+  const audit = db.adminAuditLog.create({
+    data: {
+      adminUserId: null, // the actor is the person at the terminal, not a signed-in admin
+      action: plan.action === "create" ? "admin.account.created" : "admin.account.password_reset",
+      targetType: "User",
+      targetId: userId,
+      userAgent: "scripts/admin-account.mjs",
+    },
   });
+  // Batch (array) transaction, not interactive: interactive transactions are
+  // not supported over the Supabase transaction pooler (:6543). The batch is
+  // still atomic. Guards hold inside it: create relies on the unique email,
+  // reset updates only where the role is still ADMIN (a changed account
+  // makes the update throw and rolls the whole batch back).
+  if (plan.action === "create") {
+    await db.$transaction([
+      db.user.create({ data: { id: userId, email, name, role: "ADMIN", ...credentials } }),
+      audit,
+    ]);
+  } else {
+    await db.$transaction([
+      db.user.update({ where: { id: userId, role: "ADMIN" }, data: credentials }),
+      db.passwordResetToken.deleteMany({ where: { userId } }),
+      audit,
+    ]);
+  }
+  return { action: plan.action, userId };
 }
 
 /** Read one line without showing it. */
@@ -170,13 +184,28 @@ async function main() {
   }
 }
 
+/**
+ * Error detail safe to print: Prisma errors can quote the connection URL
+ * (with the database password), so URLs and password fragments are stripped
+ * before anything is shown. The remaining text (e.g. "prepared statement
+ * already exists") is what makes a failure diagnosable.
+ */
+export function sanitizedErrorDetail(error) {
+  const raw = `${error?.code ?? error?.name ?? "unknown error"}: ${error?.message ?? ""}`;
+  return raw
+    .replace(/postgres(?:ql)?:\/\/\S+/gi, "[database url hidden]")
+    .replace(/password\s*=\s*\S+/gi, "password=[hidden]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 300);
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((error) => {
-    // Prisma errors can quote connection details, so only refusals are shown as-is.
     console.error(
       error instanceof Refusal
         ? `Refused: ${error.message}`
-        : `Failed (${error?.code ?? error?.name ?? "unknown error"}). Nothing was changed.`,
+        : `Failed (${sanitizedErrorDetail(error)}). Nothing was changed.`,
     );
     process.exitCode = 1;
   });
