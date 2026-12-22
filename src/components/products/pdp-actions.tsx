@@ -150,9 +150,9 @@ export function PdpActions({
       {!actionsInView && (
         <div
           data-purchase-bar
-          className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/90 lg:hidden"
+          className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/90 lg:hidden"
         >
-          <div className="container-khd flex items-center gap-2.5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="container-khd flex items-center gap-2.5 py-3">
             <div className="min-w-0 shrink-0 leading-tight">
               <p className="text-[11px] text-muted-foreground">
                 {inStock ? `Qty ${qty}` : "Unavailable"}

@@ -1,8 +1,8 @@
 "use client";
 
 // Mobile bottom navigation — thumb-reachable primary destinations (Home / Shop / Cart /
-// Account). Fixed to the viewport bottom on <lg screens; hidden on routes that render
-// their own dedicated sticky action bar (product detail, cart) to avoid double chrome.
+// Account). Fixed to the viewport bottom on <lg screens on EVERY customer page,
+// including cart and product detail (their sticky action bars sit above this bar).
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, LayoutGrid, ShoppingCart, User } from "lucide-react";
@@ -39,17 +39,20 @@ const ITEMS = [
 export function MobileNav() {
   const pathname = usePathname();
 
-  // Product detail and cart pages render dedicated sticky action bars instead.
-  // Reserve the same space here, after the footer, so the bar never covers it.
-  if (pathname.startsWith("/product/") || pathname.startsWith("/cart")) {
-    return (
-      <div className="h-[calc(4.5rem+env(safe-area-inset-bottom))] lg:hidden" aria-hidden="true" />
-    );
-  }
+  // Cart and product detail also render a sticky action bar above this nav,
+  // so reserve extra space there for both bars after the footer.
+  const hasActionBar = pathname.startsWith("/product/") || pathname.startsWith("/cart");
 
   return (
     <>
-      <div className="h-[calc(4rem+env(safe-area-inset-bottom))] lg:hidden" aria-hidden="true" />
+      <div
+        className={
+          hasActionBar
+            ? "h-[calc(8.5rem+env(safe-area-inset-bottom))] lg:hidden"
+            : "h-[calc(4rem+env(safe-area-inset-bottom))] lg:hidden"
+        }
+        aria-hidden="true"
+      />
       <nav
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/90 lg:hidden"
