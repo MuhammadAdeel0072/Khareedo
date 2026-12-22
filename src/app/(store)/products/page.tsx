@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { ProductCard } from "@/components/products/product-card";
 import { ProductFilters } from "@/components/products/product-filters";
 import { MobileFilters } from "@/components/products/mobile-filters";
+import { ListingNavigationProvider, ListingResults } from "@/components/products/listing-navigation";
 import { ProductSort } from "@/components/products/product-sort";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listProducts, getCatalogueBrands, getCatalogueMaxPrice, type ProductListItem } from "@/services/products.service";
@@ -135,6 +136,7 @@ export default async function ProductsPage({ searchParams }: PageProps) {
         </p>
       </div>
 
+      <ListingNavigationProvider>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_1fr]">
         {/* Desktop sidebar filters — replaced by a bottom-sheet drawer on <lg */}
         <div className="hidden lg:block">
@@ -163,11 +165,12 @@ export default async function ProductsPage({ searchParams }: PageProps) {
                 </Suspense>
               </div>
               <Suspense fallback={null}>
-                <ProductSort value={sort} />
+                <ProductSort />
               </Suspense>
             </div>
           </div>
 
+          <ListingResults>
           {result.items.length === 0 ? (
             <EmptyState />
           ) : (
@@ -215,8 +218,10 @@ export default async function ProductsPage({ searchParams }: PageProps) {
               )}
             </>
           )}
+          </ListingResults>
         </div>
       </div>
+      </ListingNavigationProvider>
     </div>
   );
 }

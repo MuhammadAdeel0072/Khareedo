@@ -99,7 +99,9 @@ describe("Supabase CA PEM env", () => {
     const url = new URL(postgresConnectionUrl());
     expect(url.searchParams.get("sslmode")).toBe("verify-full");
     expect(url.searchParams.get("sslrootcert")).toContain("khareedo-supabase-ca-");
-    expect(url.searchParams.get("connection_limit")).toBe("1");
+    // One instance serves several requests at once; with a single connection they
+    // queued past pool_timeout and pages failed.
+    expect(url.searchParams.get("connection_limit")).toBe("5");
     expect(url.searchParams.get("pgbouncer")).toBe("true");
   });
 });

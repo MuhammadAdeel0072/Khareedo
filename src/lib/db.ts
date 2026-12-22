@@ -12,6 +12,11 @@ import { isVercelPlatform } from "@/lib/trusted-proxy";
 type PrismaClient = ReturnType<typeof createPrismaClient>;
 
 const SUPABASE_POOLER_CONNECTION_LIMIT = 3;
+// Per Vercel function instance. One instance serves several requests at once
+// and one page runs 5-8 queries, so a single connection made them queue past
+// pool_timeout: pages took 7-20 s or failed. Measured with 90 ms database
+// latency and 12 parallel requests: limit 1 = 7.0 s median, 5 = 1.9 s.
+const VERCEL_POOLER_CONNECTION_LIMIT = 5;
 // Prisma's default pool_timeout in seconds — set explicitly rather than
 // relying on the default, so the wait-for-a-connection behaviour is visible
 // and tunable in one place. Kept at the default value: a saturated pool
@@ -160,14 +165,14 @@ export function postgresConnectionUrl(): string {
   // small pool avoids exhausting the pooler's per-user budget).
   if (url.hostname.endsWith(".pooler.supabase.com")) {
     if (!url.searchParams.has("connection_limit")) {
-      // Serverless (Vercel): many short-lived function instances each hold a
-      // pool, so default to ONE connection per instance and rely on the
-      // Supabase transaction pooler (port 6543). Persistent runtimes keep 3.
+      // Serverless (Vercel): every function instance holds its own pool, so
+      // keep it small and rely on the Supabase transaction pooler (port
+      // 6543) to share server connections. Persistent runtimes keep 3.
       // An explicit connection_limit in the URL always wins.
       const onVercel = process.env.VERCEL === "1" || Boolean(process.env.VERCEL_ENV);
       url.searchParams.set(
         "connection_limit",
-        String(onVercel ? 1 : SUPABASE_POOLER_CONNECTION_LIMIT)
+        String(onVercel ? VERCEL_POOLER_CONNECTION_LIMIT : SUPABASE_POOLER_CONNECTION_LIMIT)
       );
     }
     // Transaction-mode pooler (6543) requires Prisma's pgbouncer mode

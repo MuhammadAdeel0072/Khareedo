@@ -46,7 +46,7 @@ Platform behaviour implemented in code:
   excludes env files, certificates and database dumps. Keep it in step with
   `.gitignore`.
 - **Pooling:** use the Supabase **transaction pooler** (port 6543) in
-  `SUPABASE_POSTGRES_URL` on Vercel. Code defaults `connection_limit=1` per
+  `SUPABASE_POSTGRES_URL` on Vercel. Code defaults `connection_limit=5` per
   function instance and adds `pgbouncer=true` on :6543 (explicit URL params
   win). Persistent runtimes keep session pooler + limit 3.
 - **Workers/cron:** in-process interval workers are auto-disabled on Vercel.

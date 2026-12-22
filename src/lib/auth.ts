@@ -17,6 +17,7 @@ import { encodeSessionToken } from "@/lib/session-token";
 import {
   isHttpsDeployment,
   normaliseNextAuthUrlEnv,
+  sessionCookieName,
   siteOrigin,
 } from "@/lib/site-url";
 import { clientIp } from "@/lib/rate-limit";
@@ -229,9 +230,7 @@ export const authOptions: NextAuthOptions = {
   // keeps working there.
   cookies: {
     sessionToken: {
-      name: isHttpsDeployment()
-        ? "__Secure-next-auth.session-token"
-        : "next-auth.session-token",
+      name: sessionCookieName(),
       options: {
         httpOnly: true,
         sameSite: "lax",

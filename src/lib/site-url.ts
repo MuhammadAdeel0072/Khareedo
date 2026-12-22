@@ -120,6 +120,16 @@ export function isHttpsDeployment(env: SiteEnv = process.env): boolean {
 }
 
 /**
+ * Name of the session cookie. Shared by sign-in (src/lib/auth.ts) and the
+ * proxy: on Vercel they run in separate functions, and when each worked the
+ * name out for itself a signed-in visitor was redirected between a protected
+ * page and the login page forever.
+ */
+export function sessionCookieName(env: SiteEnv = process.env): string {
+  return isHttpsDeployment(env) ? "__Secure-next-auth.session-token" : "next-auth.session-token";
+}
+
+/**
  * The public origin: the effective NEXTAUTH_URL (operator-pinned wins,
  * localhost pin ignored on Vercel), else the Vercel platform origin, else
  * undefined.

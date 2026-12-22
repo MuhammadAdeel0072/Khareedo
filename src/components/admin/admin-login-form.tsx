@@ -10,20 +10,21 @@ import { Loader2, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fieldValue } from "@/lib/form-values";
 import { safeCallbackUrl } from "@/lib/auth-client";
 
 export function AdminLoginForm() {
   const params = useSearchParams();
   const forbidden = params.get("error") === "Forbidden";
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(
     forbidden ? "This account does not have administrator access." : null
   );
   const [loading, setLoading] = useState(false);
 
-  async function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const email = fieldValue(e.currentTarget, "admin-email");
+    const password = fieldValue(e.currentTarget, "admin-password");
     setError(null);
     setLoading(true);
     try {
@@ -71,8 +72,6 @@ export function AdminLoginForm() {
             <Input
               id="admin-email"
               type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
               autoComplete="email"
               required
@@ -89,8 +88,6 @@ export function AdminLoginForm() {
             <Input
               id="admin-password"
               type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               autoComplete="current-password"
               required

@@ -6,6 +6,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { isCsrfRejected } from "@/lib/csrf";
+import { sessionCookieName } from "@/lib/site-url";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -55,6 +56,9 @@ export async function proxy(request: NextRequest) {
   const token = await getToken({
     req: request,
     secret: process.env.NEXTAUTH_SECRET ?? process.env.AUTH_SECRET,
+    // Explicit, because getToken's default is derived from the raw
+    // NEXTAUTH_URL and can disagree with the cookie sign-in wrote.
+    cookieName: sessionCookieName(),
   });
 
   if (!token) {
