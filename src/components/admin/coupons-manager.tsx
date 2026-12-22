@@ -195,8 +195,8 @@ export function CouponsManager({ initial }: { initial: AdminCoupon[] }) {
                     {c.expiresAt ? new Date(c.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "No expiry"}
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${offerWindowStatus(c.isActive, c.startsAt, c.expiresAt) === "Active" ? "bg-brand-50 text-primary" : offerWindowStatus(c.isActive, c.startsAt, c.expiresAt) === "Expired" ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"}`}>
-                      {offerWindowStatus(c.isActive, c.startsAt, c.expiresAt)}
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${offerWindowStatus(c.isActive, c.startsAt, c.expiresAt, new Date(), c.maxUses !== null && c.usedCount >= c.maxUses) === "Active" ? "bg-brand-50 text-primary" : offerWindowStatus(c.isActive, c.startsAt, c.expiresAt, new Date(), c.maxUses !== null && c.usedCount >= c.maxUses) === "Expired" ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"}`}>
+                      {offerWindowStatus(c.isActive, c.startsAt, c.expiresAt, new Date(), c.maxUses !== null && c.usedCount >= c.maxUses)}
                     </span>
                   </td>
                   <td className="px-4 py-3">
@@ -243,16 +243,16 @@ export function CouponsManager({ initial }: { initial: AdminCoupon[] }) {
                   aria-label="Discount type"
                 >
                   <option value="PERCENT">Percentage (%)</option>
-                  <option value="FIXED">Fixed amount (PKR)</option>
+                  <option value="FIXED">Fixed amount (Rs)</option>
                 </select>
               </div>
               <div>
-                <Label>{draft.type === "PERCENT" ? "Percent off (1-100) *" : "Amount off (PKR) *"}</Label>
+                <Label>{draft.type === "PERCENT" ? "Percent off (1-100) *" : "Amount off (Rs) *"}</Label>
                 <Input type="number" min={1} value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} className="mt-1.5" aria-invalid={Boolean(errors.value)} />
                 {errors.value && <p className="mt-1 text-xs text-destructive" role="alert">{errors.value}</p>}
               </div>
               <div>
-                <Label>Minimum order (PKR)</Label>
+                <Label>Minimum order (Rs)</Label>
                 <Input type="number" min={0} value={draft.minOrderAmount} onChange={(e) => setDraft({ ...draft, minOrderAmount: e.target.value })} className="mt-1.5" />
               </div>
               <div>

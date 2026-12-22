@@ -105,7 +105,7 @@ export default async function AdminReportsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Product Performance</CardTitle>
-            <CardDescription>Top 8 products by units sold</CardDescription>
+            <CardDescription>Top 8 by units sold, all time, incl. unpaid (excl. cancelled)</CardDescription>
           </CardHeader>
           <CardContent>
             {summary.topProducts.length === 0 ? (
@@ -115,19 +115,19 @@ export default async function AdminReportsPage() {
                 <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <th className="pb-2 font-semibold">#</th>
+                    <th className="w-8 pb-2 pr-3 font-semibold">#</th>
                     <th className="pb-2 font-semibold">Product</th>
-                    <th className="pb-2 text-right font-semibold">Units</th>
-                    <th className="pb-2 text-right font-semibold">Revenue</th>
+                    <th className="whitespace-nowrap pb-2 pl-3 text-right font-semibold">Units</th>
+                    <th className="whitespace-nowrap pb-2 pl-3 text-right font-semibold">Revenue</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {summary.topProducts.map((p, i) => (
                     <tr key={`${p.slug}-${i}`}>
-                      <td className="py-2.5 text-muted-foreground">{i + 1}</td>
+                      <td className="py-2.5 pr-3 text-muted-foreground">{i + 1}</td>
                       <td className="break-words py-2.5 pr-2 font-medium">{p.name}</td>
-                      <td className="py-2.5 text-right">{p.unitsSold}</td>
-                      <td className="py-2.5 text-right font-semibold">{formatPKR(p.revenue)}</td>
+                      <td className="whitespace-nowrap py-2.5 pl-3 text-right">{p.unitsSold}</td>
+                      <td className="whitespace-nowrap py-2.5 pl-3 text-right font-semibold">{formatPKR(p.revenue)}</td>
                     </tr>
                   ))}
                 </tbody>

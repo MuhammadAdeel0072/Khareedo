@@ -139,17 +139,17 @@ export default async function AdminEmailOutboxPage({
 
       {totalPages > 1 && (
         <div className="mt-4 flex items-center gap-2">
-          {page > 1 && (
+          {result.page > 1 && (
             <Button variant="outline" asChild>
-              <Link href={buildUrl({ page: page - 1 })}>Previous</Link>
+              <Link href={buildUrl({ page: result.page - 1 })}>Previous</Link>
             </Button>
           )}
           <span className="text-sm text-muted-foreground">
-            Page {page} of {totalPages}
+            Page {result.page} of {totalPages}
           </span>
-          {page < totalPages && (
+          {result.page < totalPages && (
             <Button variant="outline" asChild>
-              <Link href={buildUrl({ page: page + 1 })}>Next</Link>
+              <Link href={buildUrl({ page: result.page + 1 })}>Next</Link>
             </Button>
           )}
         </div>

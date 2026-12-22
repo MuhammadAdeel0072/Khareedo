@@ -97,7 +97,7 @@ export function AdminPaymentDiagnosticsPanel({ data }: { data: AdminPaymentDiagn
           <Row label="Provider / environment"><span>Safepay · {latest?.providerEnvironment ?? "—"}</span></Row>
           <Row label="Attempt">{latest?.attemptNumber ?? "—"}{latest?.attemptState ? ` · ${latest.attemptState}` : ""}</Row>
           <Row label="Tracker bound"><Bool value={Boolean(latest?.hasBoundTracker)} /></Row>
-          <Row label="Amount">{formatPKR(latest?.amount ?? data.order.total)} {data.order.currency}</Row>
+          <Row label="Amount">{formatPKR(latest?.amount ?? data.order.total)}</Row>
           <Row label="Expected / captured">{minorToPkr(latest?.expectedAmountMinor ?? null)} / {minorToPkr(latest?.capturedAmountMinor ?? null)}</Row>
           <Row label="Verified at">{latest?.paidVerifiedAt ? formatDateTime(latest.paidVerifiedAt) : "—"}</Row>
           <Row label="Reconciliation">{latest?.reconcileStatus ?? "—"}</Row>

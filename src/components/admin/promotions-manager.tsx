@@ -205,11 +205,11 @@ export function PromotionsManager({ initial }: { initial: AdminPromotion[] }) {
                 <Label>Type *</Label>
                 <select value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value as Draft["type"] })} className="mt-1.5 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" aria-label="Promotion type">
                   <option value="PERCENT">Percentage (%)</option>
-                  <option value="FIXED">Fixed amount (PKR)</option>
+                  <option value="FIXED">Fixed amount (Rs)</option>
                 </select>
               </div>
               <div>
-                <Label>{draft.type === "PERCENT" ? "Percent (1-100) *" : "Amount (PKR) *"}</Label>
+                <Label>{draft.type === "PERCENT" ? "Percent (1-100) *" : "Amount (Rs) *"}</Label>
                 <Input type="number" min={1} value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} className="mt-1.5" aria-invalid={Boolean(errors.value)} />
                 {errors.value && <p className="mt-1 text-xs text-destructive" role="alert">{errors.value}</p>}
               </div>

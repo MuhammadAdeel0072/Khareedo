@@ -3,7 +3,7 @@
 // action for FAILED rows. The admin role is enforced by the admin panel layout.
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getEmailOutboxEntry, emailOutboxOrderReference, emailOutboxTypeLabel } from "@/services/email-outbox.service";
+import { getEmailOutboxEntry, emailOutboxOrderReference, emailOutboxTypeLabel, EMAIL_OUTBOX_MAX_ATTEMPTS } from "@/services/email-outbox.service";
 import { formatDateTime } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -63,7 +63,7 @@ export default async function AdminEmailOutboxDetailPage({
         </div>
         <div className="flex flex-wrap justify-between gap-2">
           <dt className="font-semibold">Attempts</dt>
-          <dd>{entry.attempts} / 5</dd>
+          <dd>{entry.attempts} / {EMAIL_OUTBOX_MAX_ATTEMPTS}</dd>
         </div>
         <div className="flex flex-wrap justify-between gap-2">
           <dt className="font-semibold">Last error</dt>

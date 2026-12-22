@@ -180,12 +180,12 @@ export function AdminOrderRefundsPanel({
           }}
         >
           <label className="sr-only" htmlFor="refund-amount">
-            Refund amount in PKR (blank for full refund)
+            Refund amount in Rs (blank for full refund)
           </label>
           <Input
             id="refund-amount"
             inputMode="decimal"
-            placeholder={`Amount in PKR (max ${formatPKR(remainingPkr)})`}
+            placeholder={`Amount in Rs (max ${formatPKR(remainingPkr)})`}
             value={amountPkr}
             onChange={(e) => setAmountPkr(e.target.value)}
             className="w-56"

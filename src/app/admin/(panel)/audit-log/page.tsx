@@ -120,8 +120,11 @@ export default async function AdminAuditLogPage({
                       </span>
                     ) : null}
                   </td>
-                  <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
-                    {entry.ipAddress ?? "—"}
+                  <td
+                    className="max-w-40 break-all px-3 py-2 font-mono text-xs text-muted-foreground"
+                    title={entry.ipAddress && entry.ipAddress !== "unknown" ? entry.ipAddress : undefined}
+                  >
+                    {entry.ipAddress && entry.ipAddress !== "unknown" ? entry.ipAddress : "Not recorded"}
                   </td>
                 </tr>
               ))}

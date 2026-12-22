@@ -99,9 +99,11 @@ export function offerWindowStatus(
   isActive: boolean,
   startsAt: string | Date | null | undefined,
   endsAt: string | Date | null | undefined,
-  now: Date = new Date()
-): "Active" | "Inactive" | "Expired" | "Scheduled" {
+  now: Date = new Date(),
+  exhausted = false
+): "Active" | "Inactive" | "Expired" | "Scheduled" | "Exhausted" {
   if (!isActive) return "Inactive";
+  if (exhausted) return "Exhausted";
   if (endsAt && new Date(endsAt) < now) return "Expired";
   if (startsAt && new Date(startsAt) > now) return "Scheduled";
   return "Active";
