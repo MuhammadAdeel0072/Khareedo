@@ -66,7 +66,7 @@ function mockFetch(okPayload: Record<string, unknown>, ok = true) {
 describe("PaymentReviewQueue", () => {
   it("shows an empty state when there are no cases", () => {
     render(<PaymentReviewQueue cases={[]} />);
-    expect(screen.getByText("No payments are waiting for review.")).toBeTruthy();
+    expect(screen.getByText("No payments waiting for review")).toBeTruthy();
   });
 
   it("renders a case with its reason and investigation badge", () => {

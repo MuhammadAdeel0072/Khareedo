@@ -3,7 +3,7 @@
 // reachable and refresh/Back stay consistent.
 import Link from "next/link";
 import { listPaymentReviewCasesPage, listPaymentReviewReasons } from "@/services/payment-review.service";
-import { PAYMENT_REVIEW_REASONS, paymentReviewReasonLabel } from "@/lib/constants";
+import { paymentReviewReasonLabel } from "@/lib/constants";
 import { PaymentReviewQueue } from "@/components/admin/payment-review-queue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,11 +21,10 @@ export default async function AdminPaymentReviewPage({
   await requireAdminPage();
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim() : "";
-  // Filter options = known codes ∪ codes actually in the queue, so a
-  // live reason (e.g. PROVIDER_FINALITY_NOT_CONFIRMED) is always
-  // selectable. The param itself only needs to look like a code.
+  // Filter options = only reasons actually in the queue, so the dropdown
+  // stays short and relevant. The param itself only needs to look like a code.
   const actualReasons = await listPaymentReviewReasons();
-  const reasons = [...new Set([...PAYMENT_REVIEW_REASONS, ...actualReasons])].sort(
+  const reasons = [...new Set(actualReasons)].sort(
     (a, b) => paymentReviewReasonLabel(a).localeCompare(paymentReviewReasonLabel(b))
   );
   const reason =
@@ -54,7 +53,7 @@ export default async function AdminPaymentReviewPage({
         <form
           action="/admin/payments/review"
           method="get"
-          className="mb-4 flex flex-wrap items-center gap-2"
+          className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3"
           role="search"
         >
           <Input
@@ -65,6 +64,7 @@ export default async function AdminPaymentReviewPage({
             className="min-w-52 flex-1"
             type="search"
           />
+          {reasons.length > 1 && (
           <select
             name="reason"
             defaultValue={reason}
@@ -78,6 +78,7 @@ export default async function AdminPaymentReviewPage({
               </option>
             ))}
           </select>
+          )}
           <Button type="submit" variant="secondary">
             Search
           </Button>

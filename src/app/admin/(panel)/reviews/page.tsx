@@ -3,6 +3,7 @@
 // it here. URL is the single source of truth: status and page live in the
 // query string. The admin role is enforced by the admin panel layout.
 import Link from "next/link";
+import { Star } from "lucide-react";
 import { listReviewsForAdmin, REVIEW_STATUSES } from "@/services/reviews.service";
 import { formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -27,7 +28,11 @@ export default async function AdminReviewsPage({
   const status = firstParam(params.status).trim();
   const page = Number(firstParam(params.page) || "1") || 1;
 
-  const result = await listReviewsForAdmin({ status: status || undefined, page, perPage: 25 });
+  const [result, overall] = await Promise.all([
+    listReviewsForAdmin({ status: status || undefined, page, perPage: 25 }),
+    listReviewsForAdmin({ page: 1, perPage: 1 }),
+  ]);
+  const hasAnyReviews = overall.total > 0;
   const totalPages = Math.max(1, Math.ceil(result.total / result.perPage));
   const pendingCount = status === "PENDING" ? result.total : null;
 
@@ -46,14 +51,16 @@ export default async function AdminReviewsPage({
         <div>
           <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">Reviews</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {pendingCount !== null
-              ? `${result.total} review${result.total === 1 ? "" : "s"} awaiting moderation.`
-              : `${result.total} review${result.total === 1 ? "" : "s"} match this filter.`}{" "}
-            Approved reviews appear on the product page; rejected ones never do.
+            {hasAnyReviews
+              ? pendingCount !== null
+                ? `${result.total} review${result.total === 1 ? "" : "s"} awaiting moderation.`
+                : `${result.total} review${result.total === 1 ? "" : "s"} match this filter.`
+              : "Customer reviews will appear here for approval."}
           </p>
         </div>
       </div>
 
+      {hasAnyReviews && (
       <div className="mb-5 flex flex-wrap gap-2">
         {["", ...REVIEW_STATUSES].map((value) => {
           const active = (value || "") === status;
@@ -70,13 +77,22 @@ export default async function AdminReviewsPage({
           </Button>
         )}
       </div>
+      )}
 
       {result.reviews.length === 0 ? (
-        <p className="rounded-lg border p-6 text-sm text-muted-foreground">
-          No reviews match this filter. New reviews from verified purchasers will appear here for moderation.
-        </p>
+        <div className="rounded-xl border bg-card px-6 py-14 text-center">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-primary" aria-hidden="true">
+            <Star className="h-5 w-5" />
+          </span>
+          <p className="mt-4 font-semibold">{hasAnyReviews ? "No reviews match this filter" : "No reviews yet"}</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
+            {hasAnyReviews
+              ? "Try a different filter."
+              : "When a verified customer reviews a product, it will show up here for approval before it appears on the store."}
+          </p>
+        </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full min-w-160 text-left text-sm">
             <thead className="bg-muted/60">
               <tr>

@@ -551,7 +551,7 @@ test.describe("admin: Phase 3 management", () => {
 
   test("payment review queue and email outbox are inspectable (D14)", async ({ page }) => {
     await page.goto("/admin/payments/review");
-    await expect(page.getByText("No payments are waiting for review.").or(page.getByText("Review reason:"))).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("No payments waiting for review").or(page.getByRole("button", { name: "Investigate" }).first())).toBeVisible({ timeout: 15000 });
 
     await page.goto("/admin/email-outbox");
     await expect(page.getByRole("heading", { name: /email outbox/i })).toBeVisible({ timeout: 15000 });

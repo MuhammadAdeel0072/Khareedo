@@ -3,7 +3,6 @@ import Link from "next/link";
 import {
   ArrowRight,
   ArrowUpRight,
-  AlertTriangle,
   Check,
   Banknote,
   Package,
@@ -30,12 +29,8 @@ import {
   getTopSellingProducts,
   getPendingOrdersCount,
 } from "@/services/reports.service";
-import { getLowStockProducts, getInventoryReservationDrift } from "@/services/inventory.service";
-import { listEmailOutboxEntries } from "@/services/email-outbox.service";
-import { countPaymentReviewCases } from "@/services/payment-review.service";
-import { getOutboxWorkerHeartbeat, getWorkerHeartbeat } from "@/services/worker-heartbeat";
+import { getLowStockProducts } from "@/services/inventory.service";
 import NextDynamic from "next/dynamic";
-import { WorkerHealthRow } from "@/components/admin/worker-health-row";
 // Batch 3 perf: the Recharts charts load as a separate chunk instead of in
 // this page's initial bundle. Plain next/dynamic (ssr: true) — ssr: false is
 // not allowed in Server Components, so the charts still render server-side,
@@ -63,7 +58,7 @@ export const metadata = { title: "Admin Dashboard" };
 
 export default async function AdminDashboardPage() {
   await requireAdminPage();
-  const [stats, statusCounts, revenueByDay, recentOrders, topProducts, lowStock, newCustomers, pendingOrders, failedEmails, reviewRequired, drift, worker, outboxWorker] =
+  const [stats, statusCounts, revenueByDay, recentOrders, topProducts, lowStock, newCustomers, pendingOrders] =
     await Promise.all([
       getDashboardStats(),
       getOrderStatusCounts(),
@@ -73,28 +68,7 @@ export default async function AdminDashboardPage() {
       getLowStockProducts(4),
       getRecentCustomers(4),
       getPendingOrdersCount(),
-      // Ops health (M-32): counts come from the same service functions the
-      // detail pages use — outbox viewer, review queue, inventory drift —
-      // so the numbers here can never disagree with those pages.
-      listEmailOutboxEntries({ status: "FAILED", perPage: 1 }),
-      countPaymentReviewCases(),
-      getInventoryReservationDrift(),
-      // D15: the payment maintenance worker heartbeat. The queue counts
-      // above cannot prove the worker is alive — a dead worker leaves
-      // rows PENDING and reservations unexpired, so all three counts can
-      // read zero while nothing is running.
-      getWorkerHeartbeat(),
-      // Stream F: the email outbox worker heartbeat. Same reasoning — a
-      // dead outbox worker leaves rows PENDING (not FAILED), so the
-      // failed-email count above can read zero while no email delivers.
-      getOutboxWorkerHeartbeat(),
     ]);
-  const failedEmailCount = failedEmails.total;
-  const expiredHoldCount = drift.items.filter((i) => i.reasons.includes("EXPIRED")).length;
-  // On Vercel the workers run via Cron, not in-process heartbeats — a
-  // "not started" heartbeat there is expected, not an incident (same
-  // rule as /api/health).
-  const cronMode = Boolean(process.env.VERCEL);
 
   const statusColors: Record<string, string> = {
     DELIVERED: "var(--chart-1)",
@@ -146,57 +120,6 @@ export default async function AdminDashboardPage() {
         />
       </div>
 
-      {/* Operations health (M-32): the three queues that used to be visible
-          only in error logs — failed emails, payments awaiting review, and
-          expired reservations still holding stock. Each count links to the
-          page that resolves it. Holds are never released from here: release
-          and consume stay manual actions in payment review, by design. */}
-      <Card className="mt-4">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <AlertTriangle className="h-4 w-4 text-warning" aria-hidden="true" /> Operations health
-          </CardTitle>
-          <CardDescription>Things waiting on a human — failed deliveries, reviews, stuck holds</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {failedEmailCount === 0 && reviewRequired === 0 && expiredHoldCount === 0 && (cronMode || (worker.status === "healthy" && outboxWorker.status === "healthy")) ? (
-            <p className="flex items-center gap-1.5 py-2 text-sm text-muted-foreground">
-              <Check className="h-4 w-4 text-primary" aria-hidden="true" /> All clear — nothing needs attention.
-            </p>
-          ) : (
-            <ul className="divide-y">
-              <WorkerHealthRow worker={worker} outboxWorker={outboxWorker} cronMode={cronMode} />
-              <li className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
-                <p className="text-sm">
-                  <span className={`font-bold ${failedEmailCount > 0 ? "text-destructive" : ""}`}>{failedEmailCount}</span>
-                  {" "}failed email{failedEmailCount === 1 ? "" : "s"} in the outbox
-                </p>
-                <Link href="/admin/email-outbox?status=FAILED" className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
-                  View outbox <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                </Link>
-              </li>
-              <li className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
-                <p className="text-sm">
-                  <span className={`font-bold ${reviewRequired > 0 ? "text-destructive" : ""}`}>{reviewRequired}</span>
-                  {" "}payment{reviewRequired === 1 ? "" : "s"} needing review
-                </p>
-                <Link href="/admin/payments/review" className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
-                  Review queue <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                </Link>
-              </li>
-              <li className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
-                <p className="text-sm">
-                  <span className={`font-bold ${expiredHoldCount > 0 ? "text-destructive" : ""}`}>{expiredHoldCount}</span>
-                  {" "}expired reservation{expiredHoldCount === 1 ? "" : "s"} still holding stock
-                </p>
-                <Link href="/admin/inventory" className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
-                  Release in inventory <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                </Link>
-              </li>
-            </ul>
-          )}
-        </CardContent>
-      </Card>
 
       {/* Charts */}
       <div className="mt-4 grid gap-4 [&>*]:min-w-0 xl:grid-cols-3">
