@@ -88,52 +88,52 @@ export default async function AdminEmailOutboxPage({
         <div className="max-w-full overflow-x-auto rounded-lg border">
           <table className="w-full table-fixed text-left text-sm">
             <colgroup>
-              <col className="w-[13%]" />
-              <col className="w-[13%]" />
-              <col className="w-[18%]" />
+              <col className="w-[12%]" />
+              <col className="w-[12%]" />
+              <col className="w-[17%]" />
               <col className="w-[11%]" />
-              <col className="w-[9%]" />
-              <col className="w-[8%]" />
-              <col className="w-[19%]" />
-              <col className="w-[9%]" />
+              <col className="w-[10%]" />
+              <col className="w-[27%]" />
+              <col className="w-[11%]" />
             </colgroup>
             <thead className="bg-muted/60">
               <tr>
-                <th className="px-3 py-2 font-semibold">When</th>
-                <th className="px-3 py-2 font-semibold">Type</th>
-                <th className="px-3 py-2 font-semibold">Recipient</th>
-                <th className="px-3 py-2 font-semibold">Order</th>
-                <th className="px-3 py-2 font-semibold">Status</th>
-                <th className="px-3 py-2 font-semibold">Attempts</th>
-                <th className="px-3 py-2 font-semibold">Last error</th>
-                <th className="px-3 py-2 font-semibold">Action</th>
+                <th className="px-2 py-2 font-semibold">When</th>
+                <th className="px-2 py-2 font-semibold">Type</th>
+                <th className="px-2 py-2 font-semibold">Recipient</th>
+                <th className="px-2 py-2 font-semibold">Order</th>
+                <th className="px-2 py-2 font-semibold">Status</th>
+                <th className="px-2 py-2 font-semibold">Last error</th>
+                <th className="px-2 py-2 font-semibold">Action</th>
               </tr>
             </thead>
             <tbody>
               {result.entries.map((entry) => (
                 <tr key={entry.id} className="border-t align-top">
-                  <td className="break-words px-3 py-2 text-muted-foreground">
+                  <td className="break-words px-2 py-2 text-muted-foreground">
                     {formatDateTime(entry.createdAt)}
                   </td>
-                  <td className="break-words px-3 py-2">
+                  <td className="break-words px-2 py-2">
                     <Link href={`/admin/email-outbox/${entry.id}`} className="font-medium hover:underline">
                       {emailOutboxTypeLabel(entry.type)}
                     </Link>
                   </td>
-                  <td className="break-all px-3 py-2 font-mono text-xs">{entry.email}</td>
-                  <td className="break-all px-3 py-2 font-mono text-xs">
+                  <td className="break-all px-2 py-2 font-mono text-xs">{entry.email}</td>
+                  <td className="break-all px-2 py-2 font-mono text-xs">
                     {emailOutboxOrderReference(entry.payload) ?? "—"}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-2 py-2">
                     <Badge variant={entry.status === "FAILED" ? "destructive" : "outline"}>
                       {entry.status}
                     </Badge>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {entry.attempts} attempt{entry.attempts === 1 ? "" : "s"}
+                    </span>
                   </td>
-                  <td className="px-3 py-2">{entry.attempts}</td>
-                  <td className="break-words px-3 py-2 text-muted-foreground">
+                  <td className="break-words px-2 py-2 text-muted-foreground">
                     {sanitizeOutboxError(entry.lastError)}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2">
+                  <td className="whitespace-nowrap px-2 py-2">
                     {entry.status === "FAILED" ? (
                       <EmailOutboxRetryButton entryId={entry.id} compact />
                     ) : (

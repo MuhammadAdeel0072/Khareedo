@@ -170,7 +170,7 @@ describe("admin outbox list page", () => {
     expect(screen.getByText("KH261120000001")).toBeTruthy();
     expect(screen.getByText("KH261120000002")).toBeTruthy();
     expect(screen.getByText("FAILED")).toBeTruthy();
-    expect(screen.getByText("5")).toBeTruthy();
+    expect(screen.getByText("5 attempts")).toBeTruthy();
     expect(screen.getByText("Error: SMTP connection refused")).toBeTruthy();
     expect(mocks.listEmailOutboxEntries).toHaveBeenCalledWith({
       status: undefined,
@@ -209,6 +209,26 @@ describe("admin outbox list page", () => {
     // last-error column (null error), and the action column (not FAILED,
     // so no retry button).
     expect(screen.getAllByText("—")).toHaveLength(3);
+  });
+
+  it("keeps the Action column inside the table at desktop widths", async () => {
+    mocks.listEmailOutboxEntries.mockResolvedValue({
+      entries: [outboxEntry({ status: "FAILED", attempts: 3, lastError: "boom" })],
+      total: 1, page: 1, perPage: 25,
+    });
+    const { container } = render(await AdminEmailOutboxPage({ searchParams: Promise.resolve({}) }));
+    const table = container.querySelector("table")!;
+    expect(table.className).toContain("w-full");
+    expect(table.className).toContain("table-fixed");
+    const widths = [...container.querySelectorAll("col")].map((c) =>
+      Number(c.className.match(/w-\[(\d+)%\]/)?.[1] ?? 0));
+    expect(widths).toHaveLength(7); // Status+Attempts combined
+    expect(widths.reduce((a, b) => a + b, 0)).toBe(100);
+    expect(widths[widths.length - 1]).toBeGreaterThanOrEqual(11); // Action
+    const button = screen.getByRole("button", { name: "Retry delivery" });
+    expect(button.textContent).toBe("Retry");
+    expect(button.className).toContain("whitespace-nowrap");
+    expect(screen.queryByText("Attempts")).toBeNull();
   });
 
   it("shows the empty state when nothing matches", async () => {

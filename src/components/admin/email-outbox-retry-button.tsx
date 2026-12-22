@@ -35,11 +35,11 @@ export function EmailOutboxRetryButton({ entryId, compact = false }: { entryId: 
 
   return (
     <div className="space-y-2">
-      <Button onClick={retry} size={compact ? "sm" : "default"} variant={compact ? "outline" : "default"} disabled={state === "pending" || state === "done"}>
-        {state === "pending" ? "Retrying…" : state === "done" ? "Re-enqueued" : "Retry delivery"}
+      <Button onClick={retry} size={compact ? "sm" : "default"} variant={compact ? "outline" : "default"} disabled={state === "pending" || state === "done"} aria-label="Retry delivery" className="whitespace-nowrap">
+        {state === "pending" ? "Retrying…" : state === "done" ? "Re-enqueued" : compact ? "Retry" : "Retry delivery"}
       </Button>
       {message && (
-        <p className={state === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
+        <p className={state === "error" ? "break-words text-sm text-destructive" : "break-words text-sm text-muted-foreground"}>
           {message}
         </p>
       )}
